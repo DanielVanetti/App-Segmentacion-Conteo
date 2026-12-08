@@ -40,14 +40,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload   # lee backend/.env sola
 ```
 
 - Documentación interactiva de la API: http://127.0.0.1:8000/docs
 - `GET /salud` muestra `"persistencia": "postgis"`. Si dice `"memoria"`, falta `DATABASE_URL`
   y los proyectos se pierden al reiniciar.
-- Pruebas: `.\.venv\Scripts\python.exe -m pytest -q`. Las de PostGIS solo corren si existe
-  `DATABASE_URL_PRUEBAS` (ver `.env.example`).
+- Pruebas: `.\.venv\Scripts\python.exe -m pytest -q`. Las de PostGIS usan
+  `DATABASE_URL_PRUEBAS` del `.env` y se saltan si la base no responde (Docker apagado).
 - En la URL de la base use `127.0.0.1`, no `localhost` (en Windows puede colgarse por IPv6).
 
 ### Endpoints disponibles (`/api`)
@@ -71,7 +71,7 @@ Los errores responden `{"mensaje": "...", "detalle": ...}` en español (RNF-11).
 (DD-01: si se cae o se reinicia, la API sigue respondiendo), en dos terminales:
 
 ```powershell
-$env:PROCESADOR_INTEGRADO = "0"; .\.venv\Scripts\python.exe -m uvicorn app.main:app --env-file .env
+$env:PROCESADOR_INTEGRADO = "0"; .\.venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
 ```powershell

@@ -7,6 +7,12 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 
 
+def cargar_env() -> None:
+    """Lee backend/.env si existe. Lo que ya esté definido en la terminal manda."""
+    from dotenv import load_dotenv
+    load_dotenv(RAIZ / ".env", override=False)
+
+
 def _a_bool(valor: str) -> bool:
     return valor.strip().lower() not in ("0", "false", "no", "off", "")
 

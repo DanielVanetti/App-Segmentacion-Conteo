@@ -1,9 +1,8 @@
 """
 Repositorio de proyectos contra PostgreSQL/PostGIS real.
 
-Se salta si no hay base de pruebas. Para correrlo:
-    $env:DATABASE_URL_PRUEBAS = "postgresql+psycopg://copas:copas_local@127.0.0.1:5434/copas_pruebas"
-    .\\.venv\\Scripts\\python.exe -m pytest tests/test_repositorio_postgis.py -q
+Usa DATABASE_URL_PRUEBAS (de la terminal o de backend/.env). Se salta si no está definida
+o si la base no responde (p. ej. Docker apagado: `docker compose up -d db`).
 
 OJO: la prueba BORRA las tablas de esa base. Use una base exclusiva para pruebas.
 """
@@ -13,8 +12,29 @@ from dataclasses import replace
 
 import pytest
 
+from app.config import cargar_env
+
+cargar_env()
 URL = os.getenv("DATABASE_URL_PRUEBAS")
-pytestmark = pytest.mark.skipif(not URL, reason="sin DATABASE_URL_PRUEBAS")
+
+
+def _motivo_para_saltar() -> str | None:
+    if not URL:
+        return "sin DATABASE_URL_PRUEBAS"
+    from sqlalchemy import create_engine, text
+    motor = create_engine(URL, connect_args={"connect_timeout": 3})
+    try:
+        with motor.connect() as cx:
+            cx.execute(text("SELECT 1"))
+    except Exception as e:
+        return f"la base de pruebas no responde ({type(e).__name__}); ¿Docker apagado?"
+    finally:
+        motor.dispose()
+    return None
+
+
+MOTIVO = _motivo_para_saltar()
+pytestmark = pytest.mark.skipif(MOTIVO is not None, reason=MOTIVO or "")
 
 
 @pytest.fixture

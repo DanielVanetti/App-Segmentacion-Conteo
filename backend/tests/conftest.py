@@ -44,6 +44,12 @@ def crear_geotiff(ruta: Path, crs: str | None = "EPSG:5367", ancho=2500, alto=18
     return ruta
 
 
+@pytest.fixture(autouse=True)
+def _sin_base_real(monkeypatch):
+    """Importar app.main carga backend/.env: ninguna prueba debe tocar la base real."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+
 @pytest.fixture
 def geotiff(tmp_path) -> Path:
     return crear_geotiff(tmp_path / "orto.tif")

@@ -13,12 +13,12 @@ import logging
 import sys
 import threading
 
-from dotenv import load_dotenv
+from app.config import cargar_env
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    load_dotenv()
+    cargar_env()
     from app.adaptadores.archivos_proyecto_local import ArchivosProyectoLocal
     from app.config import Config
     from app.contenedor import construir_procesador, construir_repositorios, construir_segmentador

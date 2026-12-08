@@ -3,6 +3,8 @@ Punto de entrada de la API.
 
 Ejecutar:  python -m uvicorn app.main:app --reload
 Docs:      http://127.0.0.1:8000/docs
+
+Lee backend/.env al arrancar (DATABASE_URL, etc.); lo definido en la terminal manda.
 """
 
 import logging
@@ -16,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import contenedor as contenedor_mod
 from app.api import rutas_ejecuciones, rutas_proyectos, rutas_salud, rutas_trabajos
-from app.config import Config
+from app.config import Config, cargar_env
 from app.contenedor import Contenedor
 from app.dominio import errores
 
@@ -92,4 +94,5 @@ def crear_app(construir: Callable[[Config], Contenedor] = contenedor_mod.constru
     return app
 
 
+cargar_env()
 app = crear_app()
