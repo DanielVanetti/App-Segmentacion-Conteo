@@ -68,3 +68,23 @@ def resultado(id_proyecto: str, id_trabajo: str,
     ruta: Path = servicio.ruta_resultado(id_proyecto, id_trabajo)
     return FileResponse(ruta, media_type="application/geo+json",
                         filename=f"copas_{id_trabajo[:8]}.geojson")
+
+
+@router.get("/{id_trabajo}/vista", response_class=FileResponse,
+            responses={404: ERRORES[404], 409: ERRORES[409], 200: {"content": {"image/png": {}}}},
+            summary="Vista previa PNG: el ortomosaico reducido con las copas dibujadas")
+def vista(id_proyecto: str, id_trabajo: str,
+          servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
+    ruta = servicio.ruta_salida(id_proyecto, id_trabajo, "vista")
+    return FileResponse(ruta, media_type="image/png", filename=f"vista_{id_trabajo[:8]}.png")
+
+
+@router.get("/{id_trabajo}/mascara", response_class=FileResponse,
+            responses={404: ERRORES[404], 409: ERRORES[409], 200: {"content": {"image/tiff": {}}}},
+            summary="Máscara GeoTIFF: el id de cada copa en sus píxeles (0 = fondo)",
+            description="Mismo CRS que el ortomosaico, a la resolución del modelo. Los ids "
+                        "coinciden con los del GeoJSON.")
+def mascara(id_proyecto: str, id_trabajo: str,
+            servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
+    ruta = servicio.ruta_salida(id_proyecto, id_trabajo, "mascara")
+    return FileResponse(ruta, media_type="image/tiff", filename=f"mascara_{id_trabajo[:8]}.tif")

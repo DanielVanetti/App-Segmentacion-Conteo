@@ -31,15 +31,17 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 ### API (paquete `app/`, arquitectura por capas con puertos y adaptadores; ver README §9)
 - Arranque: `python -m uvicorn app.main:app`. Consola: `python procesar.py <tif>`. Pruebas: `python -m pytest -q`.
 - Clases concretas solo en `app/contenedor.py`; el núcleo (`app/servicios/`) depende de `app/dominio/puertos.py`.
-- PNG/JPG registrados en `app/adaptadores/lectores/fabrica.py` pero responden 415 (pendiente).
+- PNG/JPG (`lector_imagen_simple.py`): exigen `gsd` (m/px); sin él se estima de los metadatos DJI (`gsd_exif.py`: altura XMP, focal y sensor del EXIF) o 422. Coordenadas en píxeles, sin máscara. Se cargan enteros en memoria (máx. 100 Mpx). Solo en `/trabajos`: los proyectos exigen GeoTIFF.
+- Salidas extra (`generador_vista.py`, `generador_mascara.py`, `GENERAR_VISTA`/`GENERAR_MASCARA`): vista previa PNG y máscara GeoTIFF con el id de cada copa (el mismo del GeoJSON), a la resolución del modelo. En `/trabajos/{id}/imagen|mascara` y en `/api/proyectos/{id}/trabajos/{id}/vista|mascara`. Si fallan se anota y el GeoJSON se conserva.
+- Polígonos de YOLO que se cruzan: `make_valid` puede dar `GeometryCollection → MultiPolygon`; `_poligonos` baja por todos los niveles. Antes se perdían copas grandes: resultados viejos pueden tener menos copas.
 - `POST /trabajos`: sube el .tif (a disco por partes), devuelve `id`, procesa con `BackgroundTasks`.
 - `GET /trabajos/{id}`: estado (`en cola`, `procesando` + progreso, `terminado`, `error`).
-- `GET /trabajos/{id}/resultado`: GeoJSON en EPSG:4326 con `id`, `confianza` y `area_m2` (si el CRS es proyectado).
+- `GET /trabajos/{id}/resultado`: GeoJSON en EPSG:4326 con `id`, `confianza` y `area_m2` (si el CRS es proyectado o se dio `gsd`).
 - Lee el ortomosaico por ventanas con Rasterio (`TESELA=1024`, `TRASLAPE=192`). Bandas 1-3, conversión a 8 bits por percentiles 2–98, RGB→BGR antes de `predict`.
 - Duplicados en el traslape: cada copa pertenece a la tesela que contiene su centroide, descontando la mitad del traslape en los lados internos.
 - El estado de los trabajos vive en memoria (pendiente de pasar a base de datos).
 - **Escala:** `GSD_OBJETIVO` (por defecto 0.05 m/px) = resolución con que se entrenó el modelo. El pipeline lee cada ventana más grande (`TESELA * factor`) y la reduce a `TESELA` px; los polígonos se devuelven a la escala original. Si el modelo se reentrena a otra resolución, cambiar este valor. Con `0` no reescala.
-- **Clases:** `CLASES` (por defecto `arbol`) filtra en `predict(classes=...)`. El modelo de Santa Cruz (`fold1`, YOLOv8n-seg, 2 clases) tiene `0: arbol` y `1: grupo`; `grupo` se ignora y no cuenta. Con un modelo cuya clase no coincide (p. ej. `tree`) no se filtra y se avisa.
+- **Clases:** `CLASES` (por defecto `arbol`) filtra en `predict(classes=...)`. El modelo de Santa Cruz en `modelos/best.pt` (`fold1`, YOLO26n-seg, 2 clases; hay un YOLOv8n `final` del 8-dic sin integrar) tiene `0: arbol` y `1: grupo`; `grupo` se ignora y no cuenta. Con un modelo cuya clase no coincide (p. ej. `tree`) no se filtra y se avisa.
 - Incluye `requirements.txt` y `Dockerfile` (torch CPU).
 
 ### Proyectos y persistencia (RF-01 a RF-04)
@@ -61,6 +63,13 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - Si el procesador se cae, la ejecución queda sin latido y a los `INTERRUPCION_S` (300 s) se marca fallida ("Interrumpida").
 - `confianzaMinima` solo decide `copasDetectadas`; el GeoJSON guarda todo lo que supera `CONFIANZA_MIN` del modelo (DD-05). `areaMinimaM2` sí descarta.
 - Resultado: `datos/proyectos/<id>/ejecuciones/<id_ejecucion>.geojson` (EPSG:4326). Pendiente: pasar las copas a una tabla `copa` en el CRS de origen (DD-04).
+
+### Entrenamiento con varias parcelas
+- `herramientas/hacer_teselas_multi/`: arma `fold1`, `fold2`, `final` y `loso_<parcela>` en YOLO (2 clases), COCO (`2clases`/`1clase`) y detectree2. Teselas de 1024 px a 0,05 m/px, solape 25 %. Procedimiento en su README. `escenas.json` real no va a git.
+- Cuadernos en `entrenamiento/cuadernos/` (sin salidas): YOLO v2 y detectree2 (Mask R-CNN R101-FPN, Detectron2). Comparten `emparejar_copas`: comparar frameworks por F1 y error de conteo; el mAP no es idéntico entre Ultralytics y COCOeval.
+- El cuaderno de detectree2 exporta para la API `model_api.pth` (solo pesos), `config.yaml` y `clases.json`. Pesados: en Drive, no en git (`*.pth` está en `.gitignore`).
+- Relleno: lo que no es imagen va en gris `RELLENO = 114` (`dominio/modelos.py`), igual en las teselas de entrenamiento y en la API.
+- detectree2 en la API (pendiente, Josué): adaptador `SegmentadorDetectron2` del puerto `Segmentador`, elegido con `MOTOR` en `contenedor.py`; detectron2 en un `requirements` aparte (no se instala en Windows).
 
 ## Próximos pasos (en orden)
 1. Obtener `best.pt` y probar la API de punta a punta con `parcela_32.tif`.

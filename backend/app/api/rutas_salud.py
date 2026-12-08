@@ -22,4 +22,5 @@ def salud(contenedor: Contenedor = Depends(obtener_contenedor)):
                                 list(servicio.segmentador.nombres_clases.values())),
         gsd_objetivo=cfg.gsd_objetivo,
         persistencia=contenedor.persistencia,
+        salidas_extra=sorted(servicio.generadores),
     )

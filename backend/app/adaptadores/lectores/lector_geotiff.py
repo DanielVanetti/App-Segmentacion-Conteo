@@ -9,13 +9,14 @@ from rasterio.errors import RasterioIOError
 from rasterio.windows import Window
 
 from app.dominio.errores import ImagenInvalida
-from app.dominio.modelos import InfoImagen
+from app.dominio.modelos import RELLENO, InfoImagen
 
 LADO_MUESTRA = 2048  # tamaño de la versión reducida para calcular percentiles
 
 
 class LectorGeoTIFF:
-    def __init__(self, ruta: Path):
+    def __init__(self, ruta: Path, gsd: float | None = None):
+        # `gsd` solo lo usan los PNG/JPG; un GeoTIFF ya trae su resolución.
         try:
             self._ds = rasterio.open(ruta)
         except RasterioIOError as e:
@@ -54,8 +55,18 @@ class LectorGeoTIFF:
             bloque = self._ds.read([1, 2, 3], window=ventana, out_shape=(3, *salida),
                                    resampling=Resampling.average)
         rgb = self._a_8bits(bloque)
-        rgb[:, mascara == 0] = 0
+        rgb[:, mascara == 0] = RELLENO   # sin datos: el mismo gris que en las teselas de entrenamiento
         # (3, alto, ancho) RGB -> (alto, ancho, 3) BGR, que es lo que espera Ultralytics
+        return np.ascontiguousarray(np.transpose(rgb, (1, 2, 0))[:, :, ::-1])
+
+    def leer_reducida(self, lado_max: int) -> np.ndarray:
+        ds = self._ds
+        escala = min(1.0, lado_max / max(ds.width, ds.height))
+        forma = (max(1, int(ds.height * escala)), max(1, int(ds.width * escala)))
+        bloque = ds.read([1, 2, 3], out_shape=(3, *forma), resampling=Resampling.average)
+        mascara = ds.dataset_mask(out_shape=forma)
+        rgb = self._a_8bits(bloque)
+        rgb[:, mascara == 0] = 0      # en la vista previa lo que no es imagen va en negro
         return np.ascontiguousarray(np.transpose(rgb, (1, 2, 0))[:, :, ::-1])
 
     def cerrar(self) -> None:

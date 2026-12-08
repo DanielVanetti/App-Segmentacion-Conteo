@@ -45,5 +45,8 @@ class AlmacenamientoLocal:
     def ruta_resultado(self, id_trabajo: str) -> Path:
         return self._carpeta(id_trabajo) / "resultado.geojson"
 
+    def ruta_salida(self, id_trabajo: str, nombre: str) -> Path:
+        return self._carpeta(id_trabajo) / nombre
+
     def eliminar(self, id_trabajo: str) -> None:
         shutil.rmtree(self._carpeta(id_trabajo), ignore_errors=True)

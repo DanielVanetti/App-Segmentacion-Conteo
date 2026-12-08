@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Callable
 
 from app.dominio.errores import EjecucionCancelada, ErrorDominio
-from app.dominio.modelos import Ejecucion, EstadoEjecucion as E
-from app.dominio.puertos import (ArchivosProyecto, Exportador, LectorImagen,
+from app.dominio.modelos import ARCHIVOS_SALIDA, Copa, Ejecucion, EstadoEjecucion as E, InfoImagen
+from app.dominio.puertos import (ArchivosProyecto, Exportador, GeneradorImagen, LectorImagen,
                                  RepositorioEjecuciones, RepositorioProyectos, Segmentador)
 from app.servicios.pipeline import segmentar_imagen
 
@@ -44,7 +44,8 @@ class AjustesProcesador:
 class Procesador:
     def __init__(self, ejecuciones: RepositorioEjecuciones, proyectos: RepositorioProyectos,
                  archivos: ArchivosProyecto, segmentador: Segmentador, exportador: Exportador,
-                 abrir_lector: Callable[[Path], LectorImagen], ajustes: AjustesProcesador):
+                 abrir_lector: Callable[..., LectorImagen], ajustes: AjustesProcesador,
+                 generadores: dict[str, GeneradorImagen] | None = None):
         self.ejecuciones = ejecuciones
         self.proyectos = proyectos
         self.archivos = archivos
@@ -52,6 +53,7 @@ class Procesador:
         self.exportador = exportador
         self.abrir_lector = abrir_lector
         self.ajustes = ajustes
+        self.generadores = generadores or {}   # vista previa y máscara (claves de ARCHIVOS_SALIDA)
         self.detener = threading.Event()
 
     # --- bucle -----------------------------------------------------------------
@@ -82,6 +84,7 @@ class Procesador:
         repo, p = self.ejecuciones, e.parametros
         log.info("Procesando ejecución %s (proyecto %s).", e.id, e.proyecto_id)
         salida: Path | None = None
+        extras: list[Path] = []
         try:
             orto = self.proyectos.obtener_ortomosaico(e.proyecto_id)
             if orto is None or orto.id != e.ortomosaico_id:
@@ -123,6 +126,9 @@ class Procesador:
             resumen = self.exportador.exportar(copas, info, salida)
             if resumen.aviso:
                 repo.anotar(e.id, "advertencia", resumen.aviso)
+            if self.generadores:
+                self._seguir(e.id, 0.95, "Generando vista previa y máscara")
+                extras = self._generar_extras(e, Path(orto.ruta), copas, info)
             contadas = [a for c, a in zip(copas, areas) if c.confianza >= p.confianza_minima]
             area_total = round(sum(contadas), 2) if mpu else None
             if not self.ejecuciones.avanzar(e.id, 0.99, "Terminando"):
@@ -133,17 +139,17 @@ class Procesador:
                           copas_guardadas=len(copas), area_total_m2=area_total)
             log.info("Ejecución %s terminada: %d copas.", e.id, len(contadas))
         except EjecucionCancelada:
-            self._borrar(salida)
+            self._borrar(salida, *extras)
             repo.anotar(e.id, "advertencia", "Detección cancelada; se descartó lo procesado.")
             repo.terminar(e.id, E.CANCELADO, "Cancelado")
             log.info("Ejecución %s cancelada.", e.id)
         except ServicioDetenido:
-            self._borrar(salida)
+            self._borrar(salida, *extras)
             repo.anotar(e.id, "error", "El servicio de procesamiento se detuvo. "
                                        "Lance la detección de nuevo.")
             repo.terminar(e.id, E.FALLIDO, "Interrumpida")
         except Exception as exc:
-            self._borrar(salida)
+            self._borrar(salida, *extras)
             log.exception("Ejecución %s falló.", e.id)
             mensaje = str(exc) if isinstance(exc, ErrorDominio) else (
                 "Ocurrió un error al procesar el ortomosaico. Revise la bitácora del servidor.")
@@ -158,8 +164,25 @@ class Procesador:
         if not self.ejecuciones.avanzar(id_ejecucion, progreso, etapa, n, total):
             raise EjecucionCancelada()
 
+    def _generar_extras(self, e: Ejecucion, ruta_orto: Path, copas: list[Copa],
+                        info: InfoImagen) -> list[Path]:
+        """Vista previa y máscara. Son opcionales: si una falla se anota y el GeoJSON se conserva."""
+        escritas = []
+        with self.abrir_lector(ruta_orto) as lector:
+            for nombre, generador in self.generadores.items():
+                destino = self.archivos.ruta_salida(e.proyecto_id, e.id, ARCHIVOS_SALIDA[nombre])
+                escritas.append(destino)
+                try:
+                    generador.generar(lector, copas, info, destino)
+                except Exception:
+                    log.exception("Ejecución %s: no se pudo generar '%s'.", e.id, nombre)
+                    self.ejecuciones.anotar(e.id, "advertencia",
+                                            f"No se pudo generar la salida «{nombre}».")
+        return escritas
+
     @staticmethod
-    def _borrar(ruta: Path | None) -> None:
-        if ruta is not None:
-            ruta.unlink(missing_ok=True)
+    def _borrar(*rutas: Path | None) -> None:
+        for ruta in rutas:
+            if ruta is not None:
+                ruta.unlink(missing_ok=True)
 

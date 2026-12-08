@@ -7,6 +7,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 
 
+def _a_bool(valor: str) -> bool:
+    return valor.strip().lower() not in ("0", "false", "no", "off", "")
+
+
 @dataclass(frozen=True)
 class Config:
     ruta_modelo: Path
@@ -25,6 +29,10 @@ class Config:
     gsd_objetivo: float = 0.0
     # Clases del modelo que se detectan y cuentan. Vacío = todas. 'grupo' se ignora.
     clases: tuple[str, ...] = ()
+    # Salidas adicionales al GeoJSON.
+    generar_vista: bool = True      # PNG con el ortomosaico reducido y las copas dibujadas
+    generar_mascara: bool = True    # GeoTIFF con el id de la copa en cada píxel
+    vista_lado_max: int = 3000      # lado mayor (px) de la vista previa
     # --- Proyectos (RF-01 a RF-04)
     # postgresql+psycopg://usuario:clave@host:puerto/bd. None = proyectos en memoria
     # (se pierden al reiniciar; solo para pruebas).
@@ -59,10 +67,12 @@ class Config:
             dir_datos=Path(os.getenv("DIR_DATOS", RAIZ / "datos")),
             gsd_min=float(os.getenv("GSD_MIN", 0.01)),
             gsd_max=float(os.getenv("GSD_MAX", 0.075)),
-            procesador_integrado=os.getenv("PROCESADOR_INTEGRADO", "1").strip().lower()
-            not in ("0", "false", "no"),
+            procesador_integrado=_a_bool(os.getenv("PROCESADOR_INTEGRADO", "1")),
             espera_cola_s=float(os.getenv("ESPERA_COLA_S", 2.0)),
             interrupcion_s=float(os.getenv("INTERRUPCION_S", 300.0)),
+            generar_vista=_a_bool(os.getenv("GENERAR_VISTA", "1")),
+            generar_mascara=_a_bool(os.getenv("GENERAR_MASCARA", "1")),
+            vista_lado_max=int(os.getenv("VISTA_LADO_MAX", 3000)),
         )
         if not 0 <= cfg.traslape < cfg.tesela:
             raise ValueError("TRASLAPE debe ser mayor o igual a 0 y menor que TESELA")
@@ -70,4 +80,6 @@ class Config:
             raise ValueError("GSD_OBJETIVO no puede ser negativo (0 = no reescalar)")
         if not 0 < cfg.gsd_min < cfg.gsd_max:
             raise ValueError("GSD_MIN debe ser mayor que 0 y menor que GSD_MAX")
+        if cfg.vista_lado_max < 100:
+            raise ValueError("VISTA_LADO_MAX debe ser al menos 100 px")
         return cfg

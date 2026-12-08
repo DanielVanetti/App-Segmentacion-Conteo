@@ -5,6 +5,7 @@ ultralytics
 rasterio
 shapely
 numpy
+pillow
 opencv-python-headless
 sqlalchemy>=2.0
 geoalchemy2

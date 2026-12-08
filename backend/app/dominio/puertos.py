@@ -31,6 +31,11 @@ class LectorImagen(Protocol):
         """
         ...
 
+    def leer_reducida(self, lado_max: int) -> np.ndarray:
+        """Toda la imagen reducida para que su lado mayor mida como máximo `lado_max` px
+        (BGR uint8). Sirve para la vista previa; nunca se amplía."""
+        ...
+
     def cerrar(self) -> None: ...
 
     def __enter__(self) -> "LectorImagen": ...
@@ -48,6 +53,15 @@ class Segmentador(Protocol):
 
 class Exportador(Protocol):
     def exportar(self, copas: list[Copa], info: InfoImagen, ruta: Path) -> Resumen: ...
+
+
+class GeneradorImagen(Protocol):
+    """Genera un archivo de imagen a partir de las copas (vista previa, máscara...)."""
+
+    def generar(self, lector: LectorImagen, copas: list[Copa], info: InfoImagen,
+                ruta: Path) -> bool:
+        """Escribe el archivo en `ruta`. Devuelve False si no aplica a esta imagen."""
+        ...
 
 
 class RepositorioTrabajos(Protocol):
@@ -69,6 +83,10 @@ class Almacenamiento(Protocol):
                              extension: str, max_bytes: int) -> Path: ...
 
     def ruta_resultado(self, id_trabajo: str) -> Path: ...
+
+    def ruta_salida(self, id_trabajo: str, nombre: str) -> Path:
+        """Ruta de un archivo de salida adicional dentro de la carpeta del trabajo."""
+        ...
 
     def eliminar(self, id_trabajo: str) -> None: ...
 
@@ -122,6 +140,10 @@ class ArchivosProyecto(Protocol):
 
     def ruta_resultado(self, id_proyecto: str, id_ejecucion: str) -> Path:
         """Dónde se escribe el GeoJSON de una ejecución (crea la carpeta)."""
+        ...
+
+    def ruta_salida(self, id_proyecto: str, id_ejecucion: str, nombre: str) -> Path:
+        """Dónde se escribe una salida adicional de la ejecución (vista, máscara)."""
         ...
 
 

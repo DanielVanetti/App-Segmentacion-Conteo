@@ -1,0 +1,20 @@
+{
+  "gsd": 0.05,
+  "tile": 1024,
+  "solape": 0.25,
+  "formato": "yolo,coco",
+  "escenas": [
+    {
+      "nombre": "sc",
+      "tif": "RUTA/Mario_BLion_Santa_Cruz.tif",
+      "gpkg": "RUTA/anotacionV2/santa_cruz/anotacionV2Base_p_santa_cruz.gpkg:capas_base_sc_v2",
+      "zonas": "RUTA/anotacionV2/santa_cruz/zonas_p_sc.gpkg:zonas_p_sc"
+    },
+    {
+      "nombre": "p32",
+      "tif": "RUTA/parcela_32/parcela_32.tif",
+      "gpkg": "RUTA/anotacionV2/p32/Copa_parcela_32_base.gpkg:parcela_32_base",
+      "zonas": "RUTA/anotacionV2/p32/zonas_p_32.gpkg:zonas_p_32"
+    }
+  ]
+}

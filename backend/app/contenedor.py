@@ -12,6 +12,8 @@ from app.adaptadores.almacenamiento_local import AlmacenamientoLocal
 from app.adaptadores.archivos_proyecto_local import ArchivosProyectoLocal
 from app.adaptadores.ejecutor_local import EjecutorLocal
 from app.adaptadores.exportador_geojson import ExportadorGeoJSON
+from app.adaptadores.generador_mascara import GeneradorMascara
+from app.adaptadores.generador_vista import GeneradorVistaPrevia
 from app.adaptadores.lectores.fabrica import EXTENSIONES, abrir_lector
 from app.adaptadores.lectores.inspector_raster import inspeccionar_geotiff
 from app.adaptadores.repositorio_ejecuciones_memoria import RepositorioEjecucionesMemoria
@@ -19,7 +21,8 @@ from app.adaptadores.repositorio_memoria import RepositorioMemoria
 from app.adaptadores.repositorio_proyectos_memoria import RepositorioProyectosMemoria
 from app.adaptadores.segmentador_yolo import SegmentadorYOLO
 from app.config import Config
-from app.dominio.puertos import RepositorioEjecuciones, RepositorioProyectos, Segmentador
+from app.dominio.puertos import (GeneradorImagen, RepositorioEjecuciones, RepositorioProyectos,
+                                 Segmentador)
 from app.servicios.procesador import AjustesProcesador, Procesador
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
 from app.servicios.servicio_proyectos import ServicioProyectos
@@ -74,11 +77,22 @@ def construir_segmentador(config: Config) -> Segmentador:
                            config.area_min_px, clases=config.clases)
 
 
+def construir_generadores(config: Config) -> dict[str, GeneradorImagen]:
+    """Salidas adicionales al GeoJSON (claves de servicio_trabajos.ARCHIVOS_SALIDA)."""
+    generadores: dict[str, GeneradorImagen] = {}
+    if config.generar_vista:
+        generadores["vista"] = GeneradorVistaPrevia(config.vista_lado_max)
+    if config.generar_mascara:
+        generadores["mascara"] = GeneradorMascara(config.gsd_objetivo)
+    return generadores
+
+
 def construir_procesador(config: Config, repos: Repositorios, segmentador: Segmentador,
                          archivos: ArchivosProyectoLocal) -> Procesador:
     return Procesador(
         ejecuciones=repos.ejecuciones, proyectos=repos.proyectos, archivos=archivos,
         segmentador=segmentador, exportador=ExportadorGeoJSON(), abrir_lector=abrir_lector,
+        generadores=construir_generadores(config),
         ajustes=AjustesProcesador(simplificar_px=config.simplificar_px,
                                   gsd_objetivo=config.gsd_objetivo,
                                   confianza_modelo=config.confianza_min,
@@ -111,6 +125,7 @@ def construir(config: Config, segmentador: Segmentador | None = None) -> Contene
         parametros=ParametrosPipeline(config.tesela, config.traslape, config.simplificar_px,
                                       config.gsd_objetivo),
         max_bytes=config.max_mb * 1024 * 1024,
+        generadores=construir_generadores(config),
     )
     repos = construir_repositorios(config)
     archivos = ArchivosProyectoLocal(config.dir_datos)

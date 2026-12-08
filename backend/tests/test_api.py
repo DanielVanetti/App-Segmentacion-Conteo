@@ -53,12 +53,12 @@ def test_flujo_completo(cliente, geotiff):
     assert len(json.loads(r.content)["features"]) == 2
 
 
-def test_png_responde_415(cliente, tmp_path):
+def test_png_corrupto_responde_422(cliente, tmp_path):
     ruta = tmp_path / "foto.png"
     ruta.write_bytes(b"\x89PNG")
     r = _subir(cliente, ruta)
-    assert r.status_code == 415
-    assert "aún no está disponible" in r.json()["mensaje"]
+    assert r.status_code == 422
+    assert "no es una imagen" in r.json()["mensaje"]
 
 
 def test_txt_responde_400(cliente, tmp_path):

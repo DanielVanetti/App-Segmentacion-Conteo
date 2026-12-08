@@ -29,6 +29,7 @@ CODIGOS_HTTP = {
     errores.ProyectoNoEncontrado: 404,
     errores.OrtomosaicoNoEncontrado: 404,
     errores.EjecucionNoEncontrada: 404,
+    errores.ResultadoNoDisponible: 404,
     errores.Conflicto: 409,
     errores.DatosNoValidos: 422,
     errores.TrabajoNoTerminado: 409,

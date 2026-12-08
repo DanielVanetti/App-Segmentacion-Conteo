@@ -41,7 +41,14 @@ CRS de origen: EPSG:5367
 Resultado guardado en: C:\ruta\ortomosaico_copas.geojson
 ```
 
-El resultado se guarda junto al `.tif` como `<nombre>_copas.geojson`.
+El resultado se guarda junto al `.tif` como `<nombre>_copas.geojson`. Al lado quedan
+`<nombre>_copas_vista.png` (el ortomosaico reducido con las copas dibujadas) y
+`<nombre>_copas_mascara.tif` (cada píxel tiene el `id` de su copa; se superpone en QGIS).
+Para no generarlos: `--sin_imagenes`.
+
+También acepta una foto PNG/JPG sin georreferencia. Hay que indicar su resolución en m/px
+(`--gsd 0.05`); si se omite en un JPG de dron DJI, se estima de los metadatos (altura de vuelo
+y focal). El resultado queda en píxeles, no en un mapa, y no se genera máscara.
 
 Para elegir otro nombre o carpeta de salida:
 
@@ -109,6 +116,9 @@ $env:MAX_MB        = "20000"  # tamaño máximo de subida en la API
 $env:TRABAJADORES  = "1"      # trabajos que la API procesa a la vez
 $env:GSD_OBJETIVO  = "0.05"   # m/px con que se entrenó el modelo (por defecto 0.05; 0 = no reescalar)
 $env:CLASES        = "arbol"  # clases que se detectan y cuentan (por defecto arbol; 'grupo' se ignora)
+$env:GENERAR_VISTA   = "1"    # vista previa PNG (0 = no generar)
+$env:GENERAR_MASCARA = "1"    # máscara GeoTIFF con el id de cada copa (0 = no generar)
+$env:VISTA_LADO_MAX  = "3000" # lado mayor de la vista previa, en px
 ```
 
 No cambien `TESELA` ni `IMGSZ` (1024): tienen que ser iguales a los usados al entrenar.
@@ -138,9 +148,11 @@ Y abrir <http://127.0.0.1:8000/docs> en el navegador. Para apagarlo: **Ctrl + C*
 
 | Endpoint | Qué hace |
 |---|---|
-| `POST /trabajos` | sube el `.tif` y devuelve un `id` (PNG/JPG responde 415: aún no disponible) |
+| `POST /trabajos` | sube el `.tif` (o un PNG/JPG con el campo `gsd`) y devuelve un `id` |
 | `GET /trabajos/{id}` | estado, progreso y resumen (conteo y área) |
 | `GET /trabajos/{id}/resultado` | descarga el GeoJSON |
+| `GET /trabajos/{id}/imagen` | vista previa PNG con las copas dibujadas |
+| `GET /trabajos/{id}/mascara` | máscara GeoTIFF (404 si la imagen no tiene georreferencia) |
 | `GET /salud` | confirma que el modelo cargó |
 
 ---
@@ -183,7 +195,8 @@ tests/                  # pruebas
 
 | Quiero... | Hago... |
 |---|---|
-| Aceptar PNG/JPG | implementar `adaptadores/lectores/lector_imagen_simple.py` (ya está registrado en la fábrica) |
+| Otro formato de entrada | crear un lector y registrarlo en `adaptadores/lectores/fabrica.py` |
+| Otra salida (p. ej. KML) | crear un generador con `generar(lector, copas, info, ruta)` y agregarlo en `construir_generadores` |
 | Detectar maleza | entrenar otro modelo y usar `RUTA_MODELO`; las clases salen del propio modelo |
 | Guardar trabajos en PostgreSQL | crear `repositorio_postgres.py` con `guardar/obtener/actualizar` y cambiarlo en `contenedor.py` |
 | Usar Celery/RQ | crear `ejecutor_celery.py` con `enviar/cerrar` y cambiarlo en `contenedor.py` |

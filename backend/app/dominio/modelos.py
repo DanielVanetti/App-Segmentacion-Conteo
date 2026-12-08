@@ -7,6 +7,15 @@ from enum import Enum
 from shapely.geometry import Polygon
 
 
+# Gris con que se rellena lo que no es imagen (píxeles sin datos y el borde de los últimos
+# mosaicos). Es el mismo valor que usa hacer_teselas_multi.py al armar las teselas de
+# entrenamiento: así el modelo ve al detectar el mismo relleno que vio al entrenar.
+RELLENO = 114
+
+# Salidas adicionales al GeoJSON: nombre -> archivo.
+ARCHIVOS_SALIDA = {"vista": "vista_previa.png", "mascara": "mascara.tif"}
+
+
 def ahora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -27,6 +36,7 @@ class InfoImagen:
     transform: tuple[float, ...] | None = None   # (a, b, c, d, e, f) píxel -> CRS
     tam_pixel: tuple[float, float] | None = None   # tamaño del píxel en unidades del CRS
     metros_por_unidad: float | None = None         # metros por unidad del CRS (None si no es proyectado)
+    nota_resolucion: str | None = None             # cómo se obtuvo la resolución (p. ej. estimada del EXIF)
 
 
 @dataclass(frozen=True)

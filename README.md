@@ -10,11 +10,18 @@ App_Segmentacion_Conteo/
 ├── backend/                  API FastAPI + YOLOv8-seg (Python)
 │   ├── app/                  servicio: subir GeoTIFF → teselar → predecir → GeoJSON
 │   ├── herramientas/
-│   │   └── hacer_teselas/    script offline: ortomosaico + anotaciones → dataset YOLO-seg
+│   │   ├── hacer_teselas_multi/  offline: varias parcelas → datasets YOLO, COCO y detectree2
+│   │   └── hacer_teselas/        versión anterior, de una sola parcela
 │   ├── modelos/best.pt       pesos del modelo
 │   └── tests/
+├── entrenamiento/
+│   └── cuadernos/            Colab: YOLO (v2) y detectree2 / Mask R-CNN, mismas métricas
 └── frontend/                 interfaz web (Vite + React + OpenLayers)
 ```
+
+Para **detectar** copas no hace falta teselar por aparte: la API corta el ortomosaico sola.
+Las herramientas de `hacer_teselas*` solo arman los datasets para **entrenar**
+(ver `backend/herramientas/hacer_teselas_multi/README.md`).
 
 Cada carpeta tiene su propio `README.md` con instrucciones de instalación y uso.
 
@@ -56,6 +63,7 @@ Copy-Item .env.example .env
 | GET | `/api/proyectos/{id}/trabajos/{idTrabajo}` (avance, mosaico actual, bitácora) | RF-10 |
 | POST | `/api/proyectos/{id}/trabajos/{idTrabajo}/cancelacion` | RF-12 |
 | GET | `/api/proyectos/{id}/trabajos/{idTrabajo}/resultado` (GeoJSON) | RF-13 |
+| GET | `/api/proyectos/{id}/trabajos/{idTrabajo}/vista` (PNG) y `/mascara` (GeoTIFF con el id de cada copa) | — |
 
 Los errores responden `{"mensaje": "...", "detalle": ...}` en español (RNF-11).
 

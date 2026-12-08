@@ -8,7 +8,8 @@ import uuid
 from pathlib import Path
 
 from app.dominio import errores
-from app.dominio.modelos import Ejecucion, EntradaBitacora, EstadoEjecucion, ParametrosEjecucion, ahora
+from app.dominio.modelos import (ARCHIVOS_SALIDA, Ejecucion, EntradaBitacora, EstadoEjecucion,
+                                 ParametrosEjecucion, ahora)
 from app.dominio.puertos import ArchivosProyecto, RepositorioEjecuciones, RepositorioProyectos
 
 TAMANO_MIN, TAMANO_MAX = 256, 4096
@@ -93,4 +94,13 @@ class ServicioEjecuciones:
         ruta = self.archivos.ruta_resultado(id_proyecto, id_ejecucion)
         if not ruta.exists():
             raise errores.EjecucionNoEncontrada("El resultado ya no está en el servidor.")
+        return ruta
+
+    def ruta_salida(self, id_proyecto: str, id_ejecucion: str, tipo: str) -> Path:
+        """Vista previa (`vista`) o máscara (`mascara`) de una ejecución completada."""
+        self.ruta_resultado(id_proyecto, id_ejecucion)   # valida que exista y haya terminado
+        ruta = self.archivos.ruta_salida(id_proyecto, id_ejecucion, ARCHIVOS_SALIDA[tipo])
+        if not ruta.exists():
+            raise errores.ResultadoNoDisponible(
+                "Esta ejecución no generó esa salida (estaba desactivada o falló; ver la bitácora).")
         return ruta

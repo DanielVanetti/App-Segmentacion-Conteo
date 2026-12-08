@@ -32,3 +32,8 @@ node_modules/
 dist/
 dist-ssr/
 coverage/
+
+# Herramientas de entrenamiento
+backend/herramientas/hacer_teselas_multi/escenas.json
+informe_anotaciones/
+*.pth

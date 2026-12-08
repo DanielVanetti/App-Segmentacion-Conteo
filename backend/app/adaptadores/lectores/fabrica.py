@@ -13,7 +13,7 @@ from app.dominio.puertos import LectorImagen
 LECTORES = {
     ".tif": LectorGeoTIFF,
     ".tiff": LectorGeoTIFF,
-    ".png": LectorImagenSimple,   # previsto, aún no disponible
+    ".png": LectorImagenSimple,   # sin georreferencia: exige `gsd` (m/px) o metadatos de dron
     ".jpg": LectorImagenSimple,
     ".jpeg": LectorImagenSimple,
 }
@@ -21,8 +21,9 @@ LECTORES = {
 EXTENSIONES = set(LECTORES)
 
 
-def abrir_lector(ruta: Path) -> LectorImagen:
+def abrir_lector(ruta: Path, gsd: float | None = None) -> LectorImagen:
+    """`gsd` (m/px) solo se usa con PNG/JPG; un GeoTIFF ya trae su resolución."""
     clase = LECTORES.get(Path(ruta).suffix.lower())
     if clase is None:
         raise ArchivoNoValido(f"Formato no soportado: {Path(ruta).suffix}")
-    return clase(ruta)
+    return clase(ruta, gsd)

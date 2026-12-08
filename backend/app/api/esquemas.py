@@ -15,6 +15,7 @@ class InfoImagenSalida(_Base):
     bandas: int
     crs: str | None
     tam_pixel: tuple[float, float] | None
+    nota_resolucion: str | None = None
 
 
 class ResumenSalida(_Base):
@@ -53,3 +54,4 @@ class SaludSalida(BaseModel):
     clases_contadas: list[str] = []   # clases que se detectan y cuentan (las demás se ignoran)
     gsd_objetivo: float = 0.0         # m/px a la que se reescala el ortomosaico (0 = no reescala)
     persistencia: str = "memoria"     # "postgis" o "memoria" (proyectos)
+    salidas_extra: list[str] = []     # salidas adicionales al GeoJSON que se generan (vista, mascara)

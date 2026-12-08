@@ -4,7 +4,7 @@ import pytest
 
 from app.adaptadores.exportador_geojson import ExportadorGeoJSON
 from app.adaptadores.lectores.fabrica import abrir_lector
-from app.dominio.errores import ArchivoNoValido, FormatoNoDisponible, ImagenInvalida
+from app.dominio.errores import ArchivoNoValido, ImagenInvalida
 from app.servicios.pipeline import segmentar_imagen
 from tests.conftest import LADO, TAM_PIXEL, SegmentadorFalso, crear_geotiff
 
@@ -38,9 +38,9 @@ def test_sin_crs_se_rechaza(tmp_path):
             lector.info()
 
 
-def test_png_previsto_pero_no_disponible(tmp_path):
-    with pytest.raises(FormatoNoDisponible):
-        abrir_lector(tmp_path / "foto.png")
+def test_png_inexistente_o_ilegible(tmp_path):
+    with pytest.raises(ImagenInvalida):
+        abrir_lector(tmp_path / "foto.png", gsd=0.05)
 
 
 def test_extension_desconocida(tmp_path):

@@ -14,7 +14,7 @@ class ImagenInvalida(ErrorDominio):
 
 
 class FormatoNoDisponible(ErrorDominio):
-    """Formato previsto pero aún no implementado, p. ej. PNG/JPG (HTTP 415)."""
+    """Formato previsto pero aún no implementado (HTTP 415). Hoy ningún lector lo lanza."""
 
 
 class ArchivoDemasiadoGrande(ErrorDominio):
@@ -27,6 +27,10 @@ class TrabajoNoEncontrado(ErrorDominio):
 
 class TrabajoNoTerminado(ErrorDominio):
     """Se pidió el resultado de un trabajo que no ha terminado (HTTP 409)."""
+
+
+class ResultadoNoDisponible(ErrorDominio):
+    """El trabajo terminó pero no generó esa salida (p. ej. máscara de una imagen sin CRS) (HTTP 404)."""
 
 
 class TrabajoFallido(ErrorDominio):

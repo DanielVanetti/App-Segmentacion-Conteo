@@ -78,12 +78,21 @@ class SegmentadorYOLO:
             return None
         p = Polygon(puntos)
         if not p.is_valid:
-            p = make_valid(p)
-            if p.geom_type != "Polygon":
-                partes = [g for g in getattr(p, "geoms", []) if g.geom_type == "Polygon"]
-                if not partes:
-                    return None
-                p = max(partes, key=lambda g: g.area)  # nos quedamos con la parte más grande
+            # make_valid puede devolver una GeometryCollection con un MultiPolygon dentro:
+            # hay que bajar por todos los niveles hasta los polígonos (antes se perdían las copas grandes).
+            partes = _poligonos(make_valid(p))
+            if not partes:
+                return None
+            p = max(partes, key=lambda g: g.area)  # nos quedamos con la parte más grande
         if p.is_empty or p.area < self._area_min:
             return None
         return p
+
+
+def _poligonos(geometria) -> list[Polygon]:
+    """Todos los polígonos que contiene una geometría, sin importar cuán anidada esté."""
+    if geometria.is_empty:
+        return []
+    if geometria.geom_type == "Polygon":
+        return [geometria]
+    return [p for g in getattr(geometria, "geoms", []) for p in _poligonos(g)]
