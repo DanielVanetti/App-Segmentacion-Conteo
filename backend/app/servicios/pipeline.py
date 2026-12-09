@@ -1,5 +1,5 @@
 """
-Pipeline de segmentación: teselas -> segmentar -> quitar duplicados -> georreferenciar.
+Pipeline de segmentación: teselas -> segmentar -> unir entre mosaicos -> georreferenciar.
 Solo conoce interfaces (LectorImagen, Segmentador): no sabe de HTTP, disco ni YOLO.
 
 Escala: el modelo se entrena con teselas de `tesela` px a una resolución fija
@@ -18,8 +18,13 @@ from app.dominio.escala import TOLERANCIA_ESCALA, factor_escala  # noqa: F401  (
 from app.dominio.modelos import RELLENO, Copa
 from app.dominio.puertos import LectorImagen, Segmentador
 from app.servicios.teselado import rejilla
+from app.servicios.union_mosaicos import DeteccionMosaico, esta_cortada, unir_entre_mosaicos
 
 log = logging.getLogger(__name__)
+
+# Una detección a menos de esto (en px del modelo) de un borde interno del mosaico se
+# considera cortada por el borde.
+MARGEN_BORDE_PX = 3
 
 
 def _rellenar(imagen: np.ndarray, tam: int) -> np.ndarray:
@@ -59,7 +64,8 @@ def segmentar_imagen(
         a, b, c, d, e, f_ = info.transform
         matriz = [a, b, d, e, c, f_]
 
-    copas: list[Copa] = []
+    margen = MARGEN_BORDE_PX * max(f, 1.0)   # en px de la imagen original
+    detecciones: list[DeteccionMosaico] = []
     if al_mosaico:
         al_mosaico(0, len(ventanas))
     for n, v in enumerate(ventanas, start=1):
@@ -76,16 +82,28 @@ def segmentar_imagen(
                     poligono = scale(poligono, v.ancho / salida[1], v.alto / salida[0],
                                      origin=(0, 0))
                 poligono = translate(poligono, v.x0, v.y0)  # px de la imagen completa
+                cortada = esta_cortada(poligono, v.x0, v.y0, v.ancho, v.alto,
+                                       info.ancho, info.alto, margen)
                 centro = poligono.centroid
-                if not v.contiene(centro.x, centro.y):
-                    continue  # le pertenece a otra tesela
-                if simplificar_px > 0:
-                    poligono = poligono.simplify(simplificar_px * f, preserve_topology=True)
-                if matriz is not None:
-                    poligono = affine_transform(poligono, matriz)
-                copas.append(Copa(poligono, det.confianza, det.clase))
+                detecciones.append(DeteccionMosaico(poligono, det.confianza, det.clase,
+                                                    n, cortada,
+                                                    v.contiene(centro.x, centro.y)))
         if al_avanzar:
             al_avanzar(round(n / len(ventanas), 3))
         if al_mosaico:
             al_mosaico(n, len(ventanas))
+
+    # Una copa que cae en el traslape sale en varios mosaicos (entera o en pedazos): se une.
+    unidas = unir_entre_mosaicos(detecciones)
+    if len(unidas) < len(detecciones):
+        log.info("Unión entre mosaicos: %d detecciones -> %d copas.",
+                 len(detecciones), len(unidas))
+    copas: list[Copa] = []
+    for d in unidas:
+        poligono = d.poligono
+        if simplificar_px > 0:
+            poligono = poligono.simplify(simplificar_px * f, preserve_topology=True)
+        if matriz is not None:
+            poligono = affine_transform(poligono, matriz)
+        copas.append(Copa(poligono, d.confianza, d.clase))
     return copas
