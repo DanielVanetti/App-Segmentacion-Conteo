@@ -148,6 +148,26 @@ def test_modelo_inicial_es_el_predeterminado(cliente):
     assert salud["modelo"] == m["nombre"] and salud["modelos"][0]["disponible"]
 
 
+def test_modelo_inicial_se_copia_a_datos(cliente, tmp_path):
+    """Con la ruta original (absoluta, de Windows) la API de Docker no lo encontraría."""
+    m = cliente.get("/api/modelos").json()[0]
+    copia = tmp_path / "datos" / "modelos" / m["id"] / "best.pt"
+    assert copia.read_bytes() == b"pesos" and m["nombre"] == "modelos/best.pt"
+
+
+def test_modelo_inicial_danado_queda_no_disponible(tmp_path, monkeypatch, fabricas):
+    inicial = tmp_path / "best.pt"
+    inicial.write_bytes(b"roto")
+    monkeypatch.setenv("RUTA_MODELO", str(inicial))
+    monkeypatch.setenv("DIR_DATOS", str(tmp_path / "datos"))
+    monkeypatch.delenv("PROCESADOR_INTEGRADO", raising=False)
+    app = crear_app(lambda cfg: construir(cfg, fabricas=fabricas.como_dict()))
+    with TestClient(app) as c:
+        [m] = c.get("/api/modelos").json()
+    assert m["predeterminado"] and not m["disponible"] and "dañado" in m["motivo"]
+    assert not list((tmp_path / "datos" / "modelos").glob("*/best.pt"))
+
+
 def test_subir_pt_suelto(cliente, fabricas, tmp_path):
     r = _subir(cliente, b"otros pesos", "best.pt", nombre="  YOLOv8n final  ",
                descripcion="8-dic")
@@ -202,9 +222,9 @@ def test_paquetes_invalidos(cliente, tmp_path, archivo, nombre_archivo, codigo, 
     r = _subir(cliente, archivo, nombre_archivo)
     assert r.status_code == codigo, r.json()
     assert texto in r.json()["mensaje"]
-    assert len(cliente.get("/api/modelos").json()) == 1
-    carpeta = tmp_path / "datos" / "modelos"
-    assert not carpeta.exists() or not any(carpeta.iterdir())   # no queda basura
+    [inicial] = cliente.get("/api/modelos").json()
+    carpetas = [p.name for p in (tmp_path / "datos" / "modelos").iterdir()]
+    assert carpetas == [inicial["id"]]                          # no queda basura
     assert not any((tmp_path / "datos" / "temporales").iterdir())
 
 

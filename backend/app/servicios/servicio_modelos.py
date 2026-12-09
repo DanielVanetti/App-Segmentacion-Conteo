@@ -175,16 +175,27 @@ class ServicioModelos:
 
     def asegurar_inicial(self, ruta: Path, exigir_archivo: bool = True) -> None:
         """Si no hay ningún modelo, registra RUTA_MODELO (backend/modelos/best.pt) como
-        predeterminado, sin copiarlo. Así la API sigue funcionando como antes del catálogo."""
+        predeterminado. Así la API sigue funcionando como antes del catálogo.
+
+        Se copia a DIR_DATOS/modelos/<id>/ como cualquier subida: con la ruta original
+        (absoluta y de Windows) la API de Docker, que comparte la base, no lo encontraría."""
         if self.repositorio.listar():
             return
         ruta = Path(ruta)
         if exigir_archivo and not ruta.exists():
             log.warning("No hay modelos registrados ni existe %s: suba uno en /api/modelos.", ruta)
             return
-        modelo = Modelo(id=str(uuid.uuid4()), nombre=ruta.stem if ruta.stem != "best" else
-                        f"{ruta.parent.name}/{ruta.name}", motor=MotorModelo.YOLO,
-                        ruta=str(ruta), descripcion="Registrado al arrancar desde RUTA_MODELO.",
+        nombre = ruta.stem if ruta.stem != "best" else f"{ruta.parent.name}/{ruta.name}"
+        descripcion = "Registrado al arrancar desde RUTA_MODELO."
+        if ruta.is_file():
+            try:
+                self._registrar_archivo(nombre, ruta, ruta.name, descripcion, None, None,
+                                        predeterminado=True)
+                return
+            except errores.PaqueteModeloInvalido as e:
+                log.warning("El modelo inicial %s no carga: %s", ruta, e)
+        modelo = Modelo(id=str(uuid.uuid4()), nombre=nombre, motor=MotorModelo.YOLO,
+                        ruta=str(ruta), descripcion=descripcion,
                         gsd_m=self.gsd_por_defecto, archivo_origen=ruta.name,
                         tamano_bytes=ruta.stat().st_size if ruta.exists() else 0,
                         predeterminado=True)
