@@ -21,6 +21,14 @@ def _url_archivo(id_proyecto: str) -> str:
     return f"{PREFIJO}/proyectos/{id_proyecto}/ortomosaico/archivo"
 
 
+def _salida(orto, id_proyecto: str) -> OrtomosaicoSalida:
+    # El id del ortomosaico va en la URL del fondo: si se reemplaza, el navegador no usa
+    # la imagen vieja de su caché.
+    return OrtomosaicoSalida.desde(
+        orto, _url_archivo(id_proyecto),
+        f"{PREFIJO}/proyectos/{id_proyecto}/ortomosaico/fondo?v={orto.id}")
+
+
 # --- proyectos (RF-01) ----------------------------------------------------------
 @router.get("", response_model=list[ProyectoSalida], summary="Listar proyectos")
 def listar(servicio: ServicioProyectos = Depends(obtener_proyectos)):
@@ -67,15 +75,14 @@ async def cargar_ortomosaico(
         orto = await servicio.cargar_ortomosaico(id_proyecto, archivo.filename or "", archivo)
     finally:
         await archivo.close()
-    return OrtomosaicoSalida.desde(orto, _url_archivo(id_proyecto))
+    return _salida(orto, id_proyecto)
 
 
 @router.get("/{id_proyecto}/ortomosaico", response_model=OrtomosaicoSalida,
             responses={404: ERRORES[404]}, summary="Metadatos y validación del ortomosaico")
 def obtener_ortomosaico(id_proyecto: str,
                         servicio: ServicioProyectos = Depends(obtener_proyectos)):
-    return OrtomosaicoSalida.desde(servicio.obtener_ortomosaico(id_proyecto),
-                                   _url_archivo(id_proyecto))
+    return _salida(servicio.obtener_ortomosaico(id_proyecto), id_proyecto)
 
 
 @router.get("/{id_proyecto}/ortomosaico/archivo", response_class=FileResponse,
@@ -87,3 +94,16 @@ def archivo_ortomosaico(id_proyecto: str,
                         servicio: ServicioProyectos = Depends(obtener_proyectos)):
     ruta = servicio.ruta_ortomosaico(id_proyecto)
     return FileResponse(ruta, media_type="image/tiff")
+
+
+@router.get("/{id_proyecto}/ortomosaico/fondo", response_class=FileResponse,
+            responses={404: ERRORES[404], 200: {"content": {"image/webp": {}}}},
+            summary="Imagen del ortomosaico para el visor (WebP en EPSG:5367)",
+            description="El ortomosaico reproyectado a CRTM05 y reducido (lado máximo 4096 px), "
+                        "recortado a `extension`. Lo de afuera va transparente. Se genera la "
+                        "primera vez que se pide (puede tardar unos segundos).")
+def fondo_ortomosaico(id_proyecto: str,
+                      servicio: ServicioProyectos = Depends(obtener_proyectos)):
+    ruta = servicio.fondo_ortomosaico(id_proyecto)
+    return FileResponse(ruta, media_type="image/webp",
+                        headers={"Cache-Control": "private, max-age=86400"})

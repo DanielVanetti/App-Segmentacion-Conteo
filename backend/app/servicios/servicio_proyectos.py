@@ -3,12 +3,14 @@ Casos de uso de proyectos y ortomosaicos (RF-01 a RF-04).
 Solo depende de los puertos: no sabe si los datos viven en PostGIS o en memoria.
 """
 
+import threading
 import uuid
 from datetime import date
 from pathlib import Path
+from typing import Callable
 
 from app.dominio import errores
-from app.dominio.modelos import Ejecucion, Ortomosaico, Proyecto
+from app.dominio.modelos import Ejecucion, Extension, Ortomosaico, Proyecto
 from app.dominio.puertos import (ArchivoSubido, ArchivosProyecto, InspectorRaster,
                                  RepositorioEjecuciones, RepositorioProyectos)
 from app.servicios.validacion_ortomosaico import RangoResolucion, es_invalida, validar
@@ -21,8 +23,11 @@ LARGO_MAX_TEXTO = 200
 class ServicioProyectos:
     def __init__(self, repositorio: RepositorioProyectos, archivos: ArchivosProyecto,
                  inspeccionar: InspectorRaster, rango: RangoResolucion, max_bytes: int,
-                 ejecuciones: RepositorioEjecuciones | None = None):
+                 ejecuciones: RepositorioEjecuciones | None = None,
+                 generar_fondo: Callable[[Path, Extension, Path], None] | None = None):
         self.repositorio = repositorio
+        self.generar_fondo = generar_fondo   # imagen liviana en CRTM05 para el visor
+        self._candado_fondo = threading.Lock()
         self.ejecuciones = ejecuciones
         self.archivos = archivos
         self.inspeccionar = inspeccionar
@@ -126,3 +131,19 @@ class ServicioProyectos:
                 "El archivo del ortomosaico ya no está en el servidor. Cárguelo de nuevo.")
         return ruta
 
+    def fondo_ortomosaico(self, id_proyecto: str) -> Path:
+        """Imagen del ortomosaico para el visor (WebP en EPSG:5367, calza con `extension`).
+        Se genera la primera vez que se pide y queda guardada junto al ortomosaico."""
+        orto = self.obtener_ortomosaico(id_proyecto)
+        extension = orto.metadatos.extension_crtm05
+        if extension is None or self.generar_fondo is None:
+            raise errores.OrtomosaicoNoEncontrado(
+                "Este ortomosaico no tiene una imagen para el visor (no está georreferenciado).")
+        destino = Path(orto.ruta).with_name(f"fondo_{orto.id}.webp")
+        if destino.exists():
+            return destino
+        ruta = self.ruta_ortomosaico(id_proyecto)
+        with self._candado_fondo:
+            if not destino.exists():
+                self.generar_fondo(ruta, extension, destino)
+        return destino

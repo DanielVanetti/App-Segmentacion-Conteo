@@ -16,6 +16,7 @@ import { useAreaInteres } from "@/entities/ortomosaico";
 import { useCopas } from "@/entities/copa";
 import { useOrtomosaico } from "@/entities/ortomosaico";
 import { useFiltrosStore } from "@/entities/copa";
+import { DATOS_SIMULADOS } from "@/shared/lib/entorno";
 
 function Simbologia({ presentes }: { presentes: Set<string> }) {
   return (
@@ -66,6 +67,8 @@ export function VisorPage() {
     [visibles],
   );
 
+  const urlImagen = ortomosaico.data?.urlFondo ?? ortomosaico.data?.urlCog ?? "";
+
   const cargando = ortomosaico.isPending || copasQuery.isPending;
   const fallo = ortomosaico.error ?? copasQuery.error;
 
@@ -100,7 +103,7 @@ export function VisorPage() {
           <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
             <div className="space-y-3">
               <MapaBase
-                urlImagen={ortomosaico.data.urlCog}
+                urlImagen={urlImagen}
                 extension={[
                   ortomosaico.data.extension.minX,
                   ortomosaico.data.extension.minY,
@@ -123,13 +126,13 @@ export function VisorPage() {
               <PanelFiltros metricas={metricas} />
               <PanelDetalle
                 copa={seleccionada}
-                urlImagen={ortomosaico.data.urlCog}
+                urlImagen={urlImagen}
                 extension={ortomosaico.data.extension}
               />
             </div>
           </div>
 
-          {ortomosaico.data.validacion.mensajes.length > 0 ? (
+          {DATOS_SIMULADOS ? (
             <Alert>
               <ImageOff aria-hidden />
               <AlertTitle>La imagen de fondo es un sustituto</AlertTitle>

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from shapely.geometry import Polygon
+from shapely.geometry.base import BaseGeometry
 
 
 # Gris con que se rellena lo que no es imagen (píxeles sin datos y el borde de los últimos
@@ -232,3 +233,29 @@ class Modelo:
     @property
     def retirado(self) -> bool:
         return self.retirado_en is not None
+
+
+# --- Copas guardadas (tabla `copa`, migración 0004) -------------------------------
+
+class OrigenCopa(str, Enum):
+    AUTOMATICO = "automatico"    # la detectó el modelo
+    MANUAL = "manual"            # la trazó una persona
+    CORREGIDO = "corregido"      # la detectó el modelo y una persona la editó
+
+
+@dataclass
+class CopaGuardada:
+    """Una copa de una ejecución, en el CRS del ortomosaico (DD-04).
+
+    `numero` es el `id` de la copa en el GeoJSON y en la máscara de esa ejecución."""
+    id: str
+    proyecto_id: str
+    ejecucion_id: str
+    numero: int
+    geometria: BaseGeometry
+    crs: str | None              # p. ej. "EPSG:32616"
+    clase: str
+    confianza: float | None      # None si la trazó o corrigió una persona
+    area_m2: float | None        # None si el CRS no está en metros
+    origen: OrigenCopa = OrigenCopa.AUTOMATICO
+    eliminada: bool = False      # borrado lógico

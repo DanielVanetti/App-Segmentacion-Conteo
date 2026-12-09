@@ -66,6 +66,8 @@ Copy-Item .env.example .env
 | GET | `/api/proyectos/{id}/trabajos/{idTrabajo}/vista` (PNG) y `/mascara` (GeoTIFF con el id de cada copa) | — |
 | GET / POST | `/api/modelos` (subir el `best.pt` o el `<exp>_run.zip` de Colab) | — |
 | GET / PATCH / DELETE | `/api/modelos/{id}` (renombrar, predeterminado, retirar) | — |
+| GET | `/api/proyectos/{id}/copas` (copas de la última detección, en EPSG:5367) | RF-13 |
+| GET | `/api/proyectos/{id}/ortomosaico/fondo` (imagen del visor: WebP en EPSG:5367) | — |
 
 Los errores responden `{"mensaje": "...", "detalle": ...}` en español (RNF-11).
 
@@ -112,5 +114,7 @@ npm run dev
 
 Con `VITE_USE_MOCKS=true` en `frontend/.env` la interfaz usa la API simulada (MSW).
 Con `VITE_USE_MOCKS=false`, Vite reenvía `/api` al backend en `http://127.0.0.1:8000`
-(se cambia con `VITE_PROXY_API`). En el backend real ya existen proyectos, ortomosaico y
-trabajos de detección; copas, correcciones y exportaciones todavía necesitan MSW.
+(se cambia con `VITE_PROXY_API`). Con el backend real funcionan proyectos, ortomosaico,
+modelos, detección, visor de copas y exportación (GeoJSON y CSV). Las correcciones
+(dibujar, dividir, unir, eliminar copas) todavía solo existen en MSW, y la densidad del
+visor sale en 0 porque falta el área de interés (`/area-interes`).

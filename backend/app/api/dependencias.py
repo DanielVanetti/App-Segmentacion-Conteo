@@ -3,6 +3,7 @@
 from fastapi import Request
 
 from app.contenedor import Contenedor
+from app.servicios.servicio_copas import ServicioCopas
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
 from app.servicios.servicio_modelos import ServicioModelos
 from app.servicios.servicio_proyectos import ServicioProyectos
@@ -27,3 +28,7 @@ def obtener_ejecuciones(request: Request) -> ServicioEjecuciones:
 
 def obtener_modelos(request: Request) -> ServicioModelos:
     return request.app.state.contenedor.modelos
+
+
+def obtener_copas(request: Request) -> ServicioCopas:
+    return request.app.state.contenedor.copas

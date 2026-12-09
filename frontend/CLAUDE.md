@@ -333,8 +333,9 @@ Si alguno falla, la tarea no está terminada.
 - El bosque tropical seco tiene dosel **abierto y discontinuo**, con parte del arbolado
   caducifolio. Si generás datos o gráficos de ejemplo, respetá esa condición: no es decorado,
   es lo que diferencia este caso de la selva húmeda donde se entrenó detectree2.
-- La interfaz debe indicar de forma visible y permanente que los datos son simulados y que no hay
-  modelo ejecutándose. No lo quités.
+- Mientras la interfaz corra contra la API simulada (`VITE_USE_MOCKS=true`), debe indicar de forma
+  visible y permanente que los datos son simulados y que no hay modelo ejecutándose. No lo quités.
+  Contra el back end real el aviso no se muestra (ver Apéndice B, 9 de diciembre).
 
 ---
 
@@ -405,3 +406,12 @@ lo verifica en el lint. `store/uiStore.ts` se partió en `shared/store/temaStore
 caché de proyectos pasaron a `shared/api/claves.ts` por la misma razón. Sin dependencias nuevas.
 Se consolidaron además los tres `.env` en uno solo (ver §4) y el mockup HTML pasó a
 `docs/mockup/`, separado en HTML, CSS y JS.
+
+**9 de diciembre de 2026 — visor contra el back end real.** El back end ya tiene modelo,
+detecciones y `/api/proyectos/{id}/copas`, así que el aviso de datos simulados de §9 se muestra
+solo con `VITE_USE_MOCKS=true` (`shared/lib/entorno.ts`, `DATOS_SIMULADOS`). Lo mismo para el
+aviso de fondo sustituto del visor y para el bloque de procedencia de las exportaciones, que
+ahora declara `datosSimulados` según de dónde vinieron las copas. El visor dibuja
+`Ortomosaico.urlFondo` (WebP en EPSG:5367 que genera el back end) cuando existe, y si no
+`urlCog`. El criterio de rendimiento sobre COG de la Fase 3 sigue sin verificar: el fondo es
+una imagen reducida, no el COG por rangos.

@@ -15,21 +15,25 @@ from app.adaptadores.catalogo_segmentadores import (CatalogoSegmentadoresMemoria
                                                     SegmentadorPredeterminado)
 from app.adaptadores.ejecutor_local import EjecutorLocal
 from app.adaptadores.exportador_geojson import ExportadorGeoJSON
+from app.adaptadores.generador_fondo import generar_fondo
 from app.adaptadores.generador_mascara import GeneradorMascara
 from app.adaptadores.generador_vista import GeneradorVistaPrevia
 from app.adaptadores.lectores.fabrica import EXTENSIONES, abrir_lector
 from app.adaptadores.lectores.inspector_raster import inspeccionar_geotiff
+from app.adaptadores.repositorio_copas_memoria import RepositorioCopasMemoria
 from app.adaptadores.repositorio_ejecuciones_memoria import RepositorioEjecucionesMemoria
 from app.adaptadores.paquete_modelo import instalar_paquete
 from app.adaptadores.repositorio_memoria import RepositorioMemoria
 from app.adaptadores.repositorio_modelos_memoria import RepositorioModelosMemoria
 from app.adaptadores.repositorio_proyectos_memoria import RepositorioProyectosMemoria
+from app.adaptadores.reproyeccion import reproyectar
 from app.adaptadores.segmentador_yolo import SegmentadorYOLO
 from app.config import Config
 from app.dominio.modelos import Modelo, MotorModelo
-from app.dominio.puertos import (GeneradorImagen, RepositorioEjecuciones, RepositorioModelos,
-                                 RepositorioProyectos, Segmentador)
+from app.dominio.puertos import (GeneradorImagen, RepositorioCopas, RepositorioEjecuciones,
+                                 RepositorioModelos, RepositorioProyectos, Segmentador)
 from app.servicios.procesador import AjustesProcesador, Procesador
+from app.servicios.servicio_copas import ServicioCopas
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
 from app.servicios.servicio_modelos import ServicioModelos
 from app.servicios.servicio_proyectos import ServicioProyectos
@@ -46,6 +50,7 @@ class Contenedor:
     proyectos: ServicioProyectos
     ejecuciones: ServicioEjecuciones
     modelos: ServicioModelos
+    copas: ServicioCopas
     persistencia: str = "memoria"     # "postgis" o "memoria"
     procesador: Procesador | None = None   # solo si corre integrado en la API
     _al_cerrar: list[Callable[[], None]] = field(default_factory=list)
@@ -61,6 +66,7 @@ class Repositorios:
     proyectos: RepositorioProyectos
     ejecuciones: RepositorioEjecuciones
     modelos: RepositorioModelos
+    copas: RepositorioCopas
     persistencia: str
     al_cerrar: list[Callable[[], None]]
 
@@ -70,16 +76,18 @@ def construir_repositorios(config: Config) -> Repositorios:
         log.warning("Sin DATABASE_URL: proyectos y ejecuciones se guardan en memoria y se "
                     "pierden al reiniciar. Configure PostgreSQL/PostGIS (ver README).")
         return Repositorios(RepositorioProyectosMemoria(), RepositorioEjecucionesMemoria(),
-                            RepositorioModelosMemoria(), "memoria", [])
+                            RepositorioModelosMemoria(), RepositorioCopasMemoria(), "memoria", [])
     # Import aquí: así las pruebas y el modo memoria no necesitan el driver de PostgreSQL.
     from sqlalchemy import create_engine
+    from app.adaptadores.bd.repositorio_copas_postgis import RepositorioCopasPostgis
     from app.adaptadores.bd.repositorio_ejecuciones_postgis import RepositorioEjecucionesPostgis
     from app.adaptadores.bd.repositorio_modelos_postgis import RepositorioModelosPostgis
     from app.adaptadores.bd.repositorio_proyectos_postgis import RepositorioProyectosPostgis
     motor = create_engine(config.database_url, pool_pre_ping=True,
                           connect_args={"connect_timeout": 10})
     return Repositorios(RepositorioProyectosPostgis(motor), RepositorioEjecucionesPostgis(motor),
-                        RepositorioModelosPostgis(motor), "postgis", [motor.dispose])
+                        RepositorioModelosPostgis(motor), RepositorioCopasPostgis(motor),
+                        "postgis", [motor.dispose])
 
 
 def construir_fabricas(config: Config) -> dict[MotorModelo, Fabrica]:
@@ -141,6 +149,7 @@ def construir_procesador(config: Config, repos: Repositorios,
         modelos=repos.modelos, catalogo=catalogo,
         exportador=ExportadorGeoJSON(), abrir_lector=abrir_lector,
         generadores=construir_generadores(config),
+        copas=repos.copas,
         ajustes=AjustesProcesador(simplificar_px=config.simplificar_px,
                                   gsd_objetivo=config.gsd_objetivo,
                                   confianza_modelo=config.confianza_min,
@@ -193,7 +202,10 @@ def construir(config: Config, segmentador: Segmentador | None = None,
         rango=RangoResolucion(config.gsd_min, config.gsd_max),
         max_bytes=config.max_mb * 1024 * 1024,
         ejecuciones=repos.ejecuciones,
+        generar_fondo=generar_fondo,
     )
+    copas = ServicioCopas(repos.copas, repos.ejecuciones, repos.proyectos, archivos,
+                          reproyectar=reproyectar)
     ejecuciones = ServicioEjecuciones(repos.ejecuciones, repos.proyectos, archivos,
                                       tesela_modelo=config.tesela,
                                       confianza_modelo=config.confianza_min,
@@ -215,5 +227,6 @@ def construir(config: Config, segmentador: Segmentador | None = None,
     al_cerrar += repos.al_cerrar   # el motor se cierra después de detener el procesador
 
     return Contenedor(config=config, servicio=servicio, proyectos=proyectos,
-                      ejecuciones=ejecuciones, modelos=modelos, persistencia=repos.persistencia,
+                      ejecuciones=ejecuciones, modelos=modelos, copas=copas,
+                      persistencia=repos.persistencia,
                       procesador=procesador, _al_cerrar=al_cerrar)

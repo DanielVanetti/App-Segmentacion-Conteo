@@ -2,7 +2,8 @@ import { FlaskConical } from "lucide-react";
 
 /**
  * Aviso permanente y visible de que los datos son simulados y de que no hay
- * modelo ejecutandose (CLAUDE.md, seccion 9). No se quita.
+ * modelo ejecutandose (CLAUDE.md, seccion 9). Se muestra siempre que la interfaz
+ * corre contra la API simulada; contra el back end real los datos ya no lo son.
  */
 export function AvisoSimulacion() {
   return (

@@ -91,12 +91,16 @@ class OrtomosaicoSalida(_Camel):
     bandas: int
     tipo_dato: str
     url_cog: str
+    url_fondo: str | None = Field(
+        None, description="Imagen liviana del ortomosaico en EPSG:5367 que calza con "
+                          "`extension`. Es la que dibuja el visor.")
     validacion: ValidacionSalida
     vuelo: None = None                 # metadatos EXIF del vuelo: pendiente
     subido_en: str
 
     @classmethod
-    def desde(cls, o: Ortomosaico, url_cog: str) -> "OrtomosaicoSalida":
+    def desde(cls, o: Ortomosaico, url_cog: str,
+              url_fondo: str | None = None) -> "OrtomosaicoSalida":
         m, v = o.metadatos, o.validacion
         return cls(
             id=o.id, proyecto_id=o.proyecto_id, nombre_archivo=o.nombre_archivo,
@@ -106,6 +110,7 @@ class OrtomosaicoSalida(_Camel):
             extension_nativa=ExtensionSalida.desde(m.extension_nativa),
             ancho_px=m.ancho, alto_px=m.alto, bandas=m.bandas, tipo_dato=m.tipo_dato,
             url_cog=url_cog,
+            url_fondo=url_fondo if m.extension_crtm05 else None,
             validacion=ValidacionSalida(formato=v.formato.value, crs=v.crs.value,
                                         resolucion=v.resolucion.value, mensajes=list(v.mensajes)),
             subido_en=o.subido_en,

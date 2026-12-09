@@ -29,7 +29,7 @@ export function FormatosNoDisponibles() {
       <CardHeader>
         <CardTitle>No disponibles todavia</CardTitle>
         <CardDescription>
-          Son responsabilidad del back end, que aun no existe. No se simula su
+          Los generara el back end; todavia no estan implementados. No se simula su
           descarga.
         </CardDescription>
       </CardHeader>

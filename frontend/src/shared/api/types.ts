@@ -125,6 +125,12 @@ export interface Ortomosaico {
   extension: ExtensionGeografica;
   /** URL del COG servido con soporte de rangos HTTP. */
   urlCog: string;
+  /**
+   * Imagen liviana (WebP) del ortomosaico ya reproyectada a EPSG:5367 y recortada
+   * a `extension`: la que dibuja el visor. Solo la da el back end real; la API
+   * simulada no la tiene y el visor usa `urlCog`.
+   */
+  urlFondo?: string | null;
   validacion: ValidacionOrtomosaico;
   vuelo: MetadatosVuelo | null;
   subidoEn: string; // ISO 8601

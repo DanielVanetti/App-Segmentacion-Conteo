@@ -12,16 +12,18 @@ curso y se detiene. Lo que ya se procesó se descarta.
 
 import logging
 import threading
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from app.dominio.errores import EjecucionCancelada, ErrorDominio
-from app.dominio.modelos import (ARCHIVOS_SALIDA, Copa, Ejecucion, EstadoEjecucion as E,
-                                 InfoImagen, Modelo)
+from app.dominio.modelos import (ARCHIVOS_SALIDA, Copa, CopaGuardada, Ejecucion,
+                                 EstadoEjecucion as E, InfoImagen, Modelo)
 from app.dominio.puertos import (ArchivosProyecto, CatalogoSegmentadores, Exportador,
-                                 GeneradorImagen, LectorImagen, RepositorioEjecuciones,
-                                 RepositorioModelos, RepositorioProyectos)
+                                 GeneradorImagen, LectorImagen, RepositorioCopas,
+                                 RepositorioEjecuciones, RepositorioModelos,
+                                 RepositorioProyectos)
 from app.servicios.pipeline import segmentar_imagen
 
 log = logging.getLogger(__name__)
@@ -48,7 +50,8 @@ class Procesador:
                  archivos: ArchivosProyecto, modelos: RepositorioModelos,
                  catalogo: CatalogoSegmentadores, exportador: Exportador,
                  abrir_lector: Callable[..., LectorImagen], ajustes: AjustesProcesador,
-                 generadores: dict[str, GeneradorImagen] | None = None):
+                 generadores: dict[str, GeneradorImagen] | None = None,
+                 copas: RepositorioCopas | None = None):
         self.ejecuciones = ejecuciones
         self.proyectos = proyectos
         self.archivos = archivos
@@ -58,6 +61,7 @@ class Procesador:
         self.abrir_lector = abrir_lector
         self.ajustes = ajustes
         self.generadores = generadores or {}   # vista previa y máscara (claves de ARCHIVOS_SALIDA)
+        self.copas = copas           # copas de cada ejecución, para el visor
         self.detener = threading.Event()
 
     # --- bucle -----------------------------------------------------------------
@@ -141,6 +145,7 @@ class Procesador:
             if self.generadores:
                 self._seguir(e.id, 0.95, "Generando vista previa y máscara")
                 extras = self._generar_extras(e, Path(orto.ruta), copas, info)
+            self._guardar_copas(e, copas, areas, info)
             contadas = [a for c, a in zip(copas, areas) if c.confianza >= p.confianza_minima]
             area_total = round(sum(contadas), 2) if mpu else None
             if not self.ejecuciones.avanzar(e.id, 0.99, "Terminando"):
@@ -152,16 +157,19 @@ class Procesador:
             log.info("Ejecución %s terminada: %d copas.", e.id, len(contadas))
         except EjecucionCancelada:
             self._borrar(salida, *extras)
+            self._borrar_copas(e.id)
             repo.anotar(e.id, "advertencia", "Detección cancelada; se descartó lo procesado.")
             repo.terminar(e.id, E.CANCELADO, "Cancelado")
             log.info("Ejecución %s cancelada.", e.id)
         except ServicioDetenido:
             self._borrar(salida, *extras)
+            self._borrar_copas(e.id)
             repo.anotar(e.id, "error", "El servicio de procesamiento se detuvo. "
                                        "Lance la detección de nuevo.")
             repo.terminar(e.id, E.FALLIDO, "Interrumpida")
         except Exception as exc:
             self._borrar(salida, *extras)
+            self._borrar_copas(e.id)
             log.exception("Ejecución %s falló.", e.id)
             mensaje = str(exc) if isinstance(exc, ErrorDominio) else (
                 "Ocurrió un error al procesar el ortomosaico. Revise la bitácora del servidor.")
@@ -204,6 +212,26 @@ class Procesador:
                     self.ejecuciones.anotar(e.id, "advertencia",
                                             f"No se pudo generar la salida «{nombre}».")
         return escritas
+
+    def _guardar_copas(self, e: Ejecucion, copas: list[Copa], areas: list[float | None],
+                       info: InfoImagen) -> None:
+        """Con el mismo número que en el GeoJSON y la máscara (empieza en 1)."""
+        if self.copas is None:
+            return
+        self.copas.guardar([
+            CopaGuardada(id=str(uuid.uuid4()), proyecto_id=e.proyecto_id, ejecucion_id=e.id,
+                         numero=i, geometria=c.poligono, crs=info.crs, clase=c.clase,
+                         confianza=round(c.confianza, 4),
+                         area_m2=round(a, 2) if a is not None else None)
+            for i, (c, a) in enumerate(zip(copas, areas), start=1)])
+
+    def _borrar_copas(self, id_ejecucion: str) -> None:
+        if self.copas is None:
+            return
+        try:
+            self.copas.borrar_ejecucion(id_ejecucion)
+        except Exception:
+            log.exception("Ejecución %s: no se pudieron borrar sus copas.", id_ejecucion)
 
     @staticmethod
     def _borrar(*rutas: Path | None) -> None:

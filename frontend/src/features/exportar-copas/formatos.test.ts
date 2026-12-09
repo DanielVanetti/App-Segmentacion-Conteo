@@ -64,6 +64,7 @@ const PROCEDENCIA: Procedencia = {
   totales: 5,
   eliminadas: 1,
   generadoEn: new Date("2026-09-01T12:00:00.000Z"),
+  datosSimulados: true,
 };
 
 describe("GeoJSON exportado", () => {
@@ -89,6 +90,14 @@ describe("GeoJSON exportado", () => {
   it("avisa de que los datos son simulados", () => {
     expect(objeto.metadata.datosSimulados).toBe(true);
     expect(objeto.metadata.advertencia).toMatch(/simulados/i);
+  });
+
+  it("con datos reales no dice que son simulados", () => {
+    const real = JSON.parse(
+      generarGeoJson(COPAS, { ...PROCEDENCIA, datosSimulados: false }),
+    );
+    expect(real.metadata.datosSimulados).toBe(false);
+    expect(real.metadata.advertencia).not.toMatch(/simulados/i);
   });
 
   it("lleva una feature por copa, con sus atributos", () => {

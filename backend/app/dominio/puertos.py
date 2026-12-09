@@ -10,7 +10,7 @@ from typing import Callable, Protocol
 
 import numpy as np
 
-from app.dominio.modelos import (Copa, Deteccion, Ejecucion, EstadoEjecucion, InfoImagen,
+from app.dominio.modelos import (Copa, CopaGuardada, Deteccion, Ejecucion, EstadoEjecucion, InfoImagen,
                                  MetadatosRaster, Modelo, Ortomosaico, Proyecto, Resumen, Trabajo)
 
 
@@ -255,3 +255,18 @@ class CatalogoSegmentadores(Protocol):
     def descargar(self, id_modelo: str) -> None:
         """Lo saca de memoria (y olvida el motivo de una falla anterior)."""
         ...
+
+
+class RepositorioCopas(Protocol):
+    """Copas de cada ejecución (tabla `copa`). Se guardan en el CRS del ortomosaico (DD-04);
+    el visor las pide en EPSG:5367 y la conversión la hace el servicio."""
+
+    def guardar(self, copas: list[CopaGuardada]) -> None:
+        """Todas las copas de una ejecución, en una sola transacción."""
+        ...
+
+    def listar(self, id_ejecucion: str) -> list[CopaGuardada]:
+        """En el orden de `numero`, incluidas las de borrado lógico."""
+        ...
+
+    def borrar_ejecucion(self, id_ejecucion: str) -> None: ...

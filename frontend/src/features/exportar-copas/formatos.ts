@@ -19,6 +19,8 @@ export interface Procedencia {
   totales: number;
   eliminadas: number;
   generadoEn: Date;
+  /** True si las copas vienen de la API simulada (MSW), no de una deteccion real. */
+  datosSimulados: boolean;
 }
 
 /** Bloque comun que hace auditable cualquier archivo exportado. */
@@ -34,10 +36,12 @@ function bloqueProcedencia(p: Procedencia) {
     copasDescartadas: p.eliminadas,
     filtroConfianzaMinima: p.filtros.confianzaMinima,
     filtroAreaMinimaM2: p.filtros.areaMinima,
-    datosSimulados: true,
-    advertencia:
-      "Datos simulados. No hay ningun modelo de aprendizaje profundo entrenado; " +
-      "las detecciones provienen de un generador sintetico con semilla fija.",
+    datosSimulados: p.datosSimulados,
+    advertencia: p.datosSimulados
+      ? "Datos simulados. No hay ningun modelo de aprendizaje profundo entrenado; " +
+        "las detecciones provienen de un generador sintetico con semilla fija."
+      : "Detecciones automaticas del modelo, revisadas en el visor. Las areas se " +
+        "calculan en EPSG:5367.",
   };
 }
 

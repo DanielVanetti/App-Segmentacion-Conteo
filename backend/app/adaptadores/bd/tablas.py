@@ -1,7 +1,7 @@
 """
 Tablas de PostgreSQL/PostGIS (modelo de datos del informe, Tabla 27).
 
-Por ahora: proyecto, ortomosaico, modelo y ejecucion. Las siguientes (copa, correccion)
+Por ahora: proyecto, ortomosaico, modelo, ejecucion y copa. Las siguientes (correccion)
 se agregan con nuevas migraciones de Alembic en `migraciones/versions/`.
 
 Geometrías: la huella del ortomosaico se guarda en el sistema de referencia del archivo
@@ -108,4 +108,26 @@ ejecucion = Table(
     # Una sola ejecución activa por proyecto, garantizado por la base.
     Index("ux_ejecucion_activa", "proyecto_id", unique=True,
           postgresql_where=text(ESTADOS_ACTIVOS)),
+)
+
+# Copas de cada ejecución (migración 0004), en el CRS del ortomosaico con su SRID (DD-04).
+# `numero` es el id de la copa en el GeoJSON y en la máscara de esa ejecución.
+copa = Table(
+    "copa", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("proyecto_id", String(36), ForeignKey("proyecto.id", ondelete="CASCADE"),
+           nullable=False),
+    Column("ejecucion_id", String(36), ForeignKey("ejecucion.id", ondelete="CASCADE"),
+           nullable=False),
+    Column("numero", Integer, nullable=False),
+    Column("geom", Geometry(geometry_type="GEOMETRY", srid=-1, spatial_index=False),
+           nullable=False),
+    Column("crs", Text),
+    Column("clase", Text, nullable=False, server_default=""),
+    Column("confianza", Double),
+    Column("area_m2", Double),
+    Column("origen", String(16), nullable=False, server_default="automatico"),
+    Column("eliminada", Boolean, nullable=False, server_default="false"),
+    Column("creado_en", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Index("ix_copa_ejecucion", "ejecucion_id", "numero"),
 )

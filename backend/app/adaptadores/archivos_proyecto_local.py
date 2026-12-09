@@ -2,6 +2,7 @@
 Archivos de los proyectos en disco local (RNF-13, RNF-15):
 
     <dir_datos>/proyectos/<id_proyecto>/ortomosaico.tif
+    <dir_datos>/proyectos/<id_proyecto>/fondo_<id_ortomosaico>.webp   (imagen del visor, en CRTM05)
     <dir_datos>/proyectos/<id_proyecto>/ejecuciones/<id_ejecucion>.geojson
     <dir_datos>/proyectos/<id_proyecto>/ejecuciones/<id_ejecucion>_vista_previa.png (y _mascara.tif)
     <dir_datos>/temporales/<uuid>.tif      (mientras se valida la subida)
@@ -40,7 +41,7 @@ class ArchivosProyectoLocal:
         carpeta = self._proyectos / id_proyecto
         carpeta.mkdir(parents=True, exist_ok=True)
         destino = carpeta / f"ortomosaico{temporal.suffix.lower()}"
-        for anterior in carpeta.glob("ortomosaico.*"):
+        for anterior in [*carpeta.glob("ortomosaico.*"), *carpeta.glob("fondo_*.webp")]:
             anterior.unlink()
         os.replace(temporal, destino)
         return destino

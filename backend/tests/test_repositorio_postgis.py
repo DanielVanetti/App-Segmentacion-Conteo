@@ -47,7 +47,7 @@ def repo():
 
     motor = create_engine(URL, connect_args={"connect_timeout": 10})
     with motor.begin() as cx:
-        cx.execute(text("DROP TABLE IF EXISTS ejecucion, modelo, ortomosaico, proyecto, alembic_version CASCADE"))
+        cx.execute(text("DROP TABLE IF EXISTS copa, ejecucion, modelo, ortomosaico, proyecto, alembic_version CASCADE"))
     cfg = ConfigAlembic(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
     cfg.set_main_option("script_location",
                         os.path.join(os.path.dirname(__file__), "..", "migraciones"))
@@ -221,3 +221,32 @@ def test_modelos_y_modelo_de_la_ejecucion(repo, repo_ej):
     assert [m.id for m in rm.listar()] == ["mb"]
     assert rm.obtener("ma").retirado and len(rm.listar(incluir_retirados=True)) == 2
     assert repo_ej.obtener("e1").modelo_id == "ma"
+
+
+def test_copas_en_el_crs_de_origen(repo, repo_ej):
+    from shapely.geometry import MultiPolygon, box
+    from sqlalchemy import text
+
+    from app.adaptadores.bd.repositorio_copas_postgis import RepositorioCopasPostgis
+    from app.dominio.modelos import CopaGuardada
+
+    rc = RepositorioCopasPostgis(repo._motor)
+    repo_ej.crear(_ej("e1"))
+    copas = [CopaGuardada(id=f"c{n}", proyecto_id="pa", ejecucion_id="e1", numero=n,
+                          geometria=g, crs="EPSG:32616", clase="arbol", confianza=0.9,
+                          area_m2=4.0)
+             for n, g in [(2, MultiPolygon([box(0, 0, 1, 1), box(5, 5, 6, 6)])),
+                          (1, box(698300, 1086300, 698302, 1086302))]]
+    rc.guardar(copas)
+    leidas = rc.listar("e1")
+    assert [c.numero for c in leidas] == [1, 2]
+    assert leidas[0].geometria.equals(copas[1].geometria) and leidas[0].crs == "EPSG:32616"
+    assert leidas[1].geometria.geom_type == "MultiPolygon"
+    with repo._motor.connect() as cx:
+        assert cx.execute(text("SELECT DISTINCT ST_SRID(geom) FROM copa")).scalars().all() == [32616]
+
+    rc.borrar_ejecucion("e1")
+    assert rc.listar("e1") == []
+    rc.guardar(copas)
+    repo.eliminar("pa")                     # al borrar el proyecto se van sus copas
+    assert rc.listar("e1") == []

@@ -31,6 +31,7 @@ import { useAreaInteres } from "@/entities/ortomosaico";
 import { formatearEntero } from "@/shared/lib/formato";
 import { Dato } from "./Dato";
 import { FormatosNoDisponibles } from "./FormatosNoDisponibles";
+import { DATOS_SIMULADOS } from "@/shared/lib/entorno";
 
 export function ExportacionPage() {
   const { proyectoId = "" } = useParams<{ proyectoId: string }>();
@@ -55,6 +56,7 @@ export function ExportacionPage() {
       totales: copas.length,
       eliminadas: metricas.eliminadas,
       generadoEn: new Date(),
+      datosSimulados: DATOS_SIMULADOS,
     };
   }
 
@@ -189,11 +191,18 @@ export function ExportacionPage() {
           </div>
 
           <Alert>
-            <AlertTitle>Los archivos declaran que son simulados</AlertTitle>
+            <AlertTitle>
+              {DATOS_SIMULADOS
+                ? "Los archivos declaran que son simulados"
+                : "Los archivos llevan su procedencia"}
+            </AlertTitle>
             <AlertDescription>
               Tanto el GeoJSON como el CSV llevan un bloque de procedencia con el
-              proyecto, la fecha, el CRS, los filtros aplicados, cuantas copas de
-              cuantas salieron y el aviso de que no hay ningun modelo detras.
+              proyecto, la fecha, el CRS, los filtros aplicados y cuantas copas de
+              cuantas salieron
+              {DATOS_SIMULADOS
+                ? ", y el aviso de que no hay ningun modelo detras."
+                : "."}
             </AlertDescription>
           </Alert>
 

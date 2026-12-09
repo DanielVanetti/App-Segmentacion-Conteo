@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { AlternarTema } from "./AlternarTema";
 import { AvisoSimulacion } from "./AvisoSimulacion";
+import { DATOS_SIMULADOS } from "@/shared/lib/entorno";
 import { MigasDePan, type Miga } from "./MigasDePan";
 import { useProyecto } from "@/entities/proyecto";
 import { useMovimientoReducido } from "@/shared/hooks/useMovimientoReducido";
@@ -72,7 +73,7 @@ export function Shell() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <AvisoSimulacion />
+      {DATOS_SIMULADOS ? <AvisoSimulacion /> : null}
 
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-12 w-full max-w-7xl items-center gap-3 px-4">

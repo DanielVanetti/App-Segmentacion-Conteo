@@ -62,13 +62,19 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - Cancelar: en cola se cancela al instante; ejecutando se marca `cancelacion_solicitada` y el procesador se detiene al terminar el mosaico en curso. Se borra el resultado parcial.
 - Si el procesador se cae, la ejecución queda sin latido y a los `INTERRUPCION_S` (300 s) se marca fallida ("Interrumpida").
 - `confianzaMinima` solo decide `copasDetectadas`; el GeoJSON guarda todo lo que supera `CONFIANZA_MIN` del modelo (DD-05). `areaMinimaM2` sí descarta.
-- Resultado: `datos/proyectos/<id>/ejecuciones/<id_ejecucion>.geojson` (EPSG:4326). Pendiente: pasar las copas a una tabla `copa` en el CRS de origen (DD-04).
+- Resultado: `datos/proyectos/<id>/ejecuciones/<id_ejecucion>.geojson` (EPSG:4326). Además, las copas quedan en la tabla `copa` (ver abajo).
 
 ### Entrenamiento con varias parcelas
 - `herramientas/hacer_teselas_multi/`: arma `fold1`, `fold2`, `final` y `loso_<parcela>` en YOLO (2 clases), COCO (`2clases`/`1clase`) y detectree2. Teselas de 1024 px a 0,05 m/px, solape 25 %. Procedimiento en su README. `escenas.json` real no va a git.
 - Cuadernos en `entrenamiento/cuadernos/` (sin salidas): YOLO v2 y detectree2 (Mask R-CNN R101-FPN, Detectron2). Comparten `emparejar_copas`: comparar frameworks por F1 y error de conteo; el mAP no es idéntico entre Ultralytics y COCOeval.
 - El cuaderno de detectree2 exporta para la API `model_api.pth` (solo pesos), `config.yaml` y `clases.json`. Pesados: en Drive, no en git (`*.pth` está en `.gitignore`).
 - Relleno: lo que no es imagen va en gris `RELLENO = 114` (`dominio/modelos.py`), igual en las teselas de entrenamiento y en la API.
+### Copas y visor (RF-13; migración 0004)
+- Tabla `copa`: una fila por copa de cada ejecución, en el CRS del ortomosaico con su SRID (DD-04). `numero` = id de la copa en el GeoJSON y en la máscara. `origen` y `eliminada` ya existen para las correcciones.
+- El procesador las guarda al completar (`_guardar_copas`); si se cancela o falla, se borran. Las ejecuciones anteriores a la 0004 se importan una vez desde su GeoJSON al pedirlas.
+- `GET /api/proyectos/{id}/copas` (`servicios/servicio_copas.py`): copas de la última ejecución completada sobre el ortomosaico actual, en **EPSG:5367** (contrato `Copa` del front), con `areaM2` medida en el CRS de origen, `diametroM` = 2·√(A/π) y el polígono más grande si la geometría es múltiple. Todas las que superan la confianza del modelo: el filtro lo hace el visor.
+- `GET /api/proyectos/{id}/ortomosaico/fondo`: el ortomosaico reproyectado a EPSG:5367, lado máximo 4096 px, recortado a `extension`, WebP con transparencia (`adaptadores/generador_fondo.py`). Se genera la primera vez que se pide (unos 6 s con `parcela_32.tif`; usa las overviews del TIFF) y queda como `fondo_<id_orto>.webp` junto al ortomosaico. El front lo usa vía `urlFondo` porque `ImageStatic` no dibuja un GeoTIFF.
+
 ### Catálogo de modelos (YOLO y detectree2; migración 0003)
 - Tabla `modelo` y `ejecucion.modelo_id`. Se elige el modelo al lanzar cada detección (`modeloId`; sin él, el predeterminado) y la ejecución guarda cuál se usó. Retirar = borrado lógico (el historial conserva el nombre); 409 si una ejecución activa lo usa.
 - Subida: `POST /api/modelos` (front: pantalla **Modelos**) con el `best.pt` o el `<exp>_run.zip` de Colab tal cual. `adaptadores/paquete_modelo.py` reconoce el motor (YOLO: `weights/best.pt`; detectree2: `model_api.pth` + `config.yaml` + `clases.json`) y copia solo eso a `datos/modelos/<id>/`. La ruta se guarda **relativa a `DIR_DATOS`** (la misma base sirve a la API de Windows y a la de Docker).
@@ -83,7 +89,7 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 2. Confirmar que `parcela_32.tif` es GeoTIFF; si está en EPSG:4326, reproyectar a CRTM05 (EPSG:5367) para medir áreas.
 3. Mejorar el modelo: anotar **300–500 copas o más** de varias zonas; teselas de 640–1024 px con traslape del 15–20%; aumentos para imagen aérea (`flipud=0.5`, `degrees=90`); `epochs=150`, `patience=50`; probar `yolov8s-seg.pt`.
 4. Separar entrenamiento y validación **por zonas geográficas**, no al azar, para no inflar las métricas.
-5. Guardar las copas de cada ejecución en una tabla `copa` (CRS de origen, DD-04) con `diametroM`, `centroide`, `origen` y `eliminada`, y exponer `/api/proyectos/{id}/copas` (RF-13 a RF-22). Después, correcciones como operaciones (DD-07) y exportaciones.
+5. Correcciones de copas como operaciones (DD-07): `POST/PATCH /api/proyectos/{id}/copas…` (RF-19 a RF-22) sobre la tabla `copa`; área de interés (`/area-interes`, para la densidad); GeoPackage y PDF en el servidor. Fondo del visor con COG por rangos (Fase 3 del front).
 6. `/trabajos` (sin proyecto) queda solo para la consola y pruebas rápidas; retirarlo cuando el front use solo `/api`.
 
 ## Reglas para trabajar en este proyecto
