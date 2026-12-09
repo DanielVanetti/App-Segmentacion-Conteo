@@ -1,6 +1,6 @@
 """
 Procesador de ejecuciones (DD-01, DD-02). Toma la siguiente ejecución en cola, corre el
-pipeline (teselas -> YOLO -> unir -> GeoJSON) e informa el avance mosaico por mosaico.
+pipeline (teselas -> modelo elegido -> unir -> GeoJSON) e informa el avance mosaico por mosaico.
 
 Puede correr dentro de la API (un hilo, PROCESADOR_INTEGRADO=1) o como proceso aparte
 (`python -m app.procesador`). Como solo se comunica por el repositorio, la API sigue
@@ -17,9 +17,11 @@ from pathlib import Path
 from typing import Callable
 
 from app.dominio.errores import EjecucionCancelada, ErrorDominio
-from app.dominio.modelos import ARCHIVOS_SALIDA, Copa, Ejecucion, EstadoEjecucion as E, InfoImagen
-from app.dominio.puertos import (ArchivosProyecto, Exportador, GeneradorImagen, LectorImagen,
-                                 RepositorioEjecuciones, RepositorioProyectos, Segmentador)
+from app.dominio.modelos import (ARCHIVOS_SALIDA, Copa, Ejecucion, EstadoEjecucion as E,
+                                 InfoImagen, Modelo)
+from app.dominio.puertos import (ArchivosProyecto, CatalogoSegmentadores, Exportador,
+                                 GeneradorImagen, LectorImagen, RepositorioEjecuciones,
+                                 RepositorioModelos, RepositorioProyectos)
 from app.servicios.pipeline import segmentar_imagen
 
 log = logging.getLogger(__name__)
@@ -43,13 +45,15 @@ class AjustesProcesador:
 
 class Procesador:
     def __init__(self, ejecuciones: RepositorioEjecuciones, proyectos: RepositorioProyectos,
-                 archivos: ArchivosProyecto, segmentador: Segmentador, exportador: Exportador,
+                 archivos: ArchivosProyecto, modelos: RepositorioModelos,
+                 catalogo: CatalogoSegmentadores, exportador: Exportador,
                  abrir_lector: Callable[..., LectorImagen], ajustes: AjustesProcesador,
                  generadores: dict[str, GeneradorImagen] | None = None):
         self.ejecuciones = ejecuciones
         self.proyectos = proyectos
         self.archivos = archivos
-        self.segmentador = segmentador
+        self.modelos = modelos
+        self.catalogo = catalogo     # cada modelo se carga una sola vez y queda en memoria
         self.exportador = exportador
         self.abrir_lector = abrir_lector
         self.ajustes = ajustes
@@ -73,7 +77,9 @@ class Procesador:
         """Procesa una ejecución si hay alguna en cola. True si procesó algo."""
         for i in self.ejecuciones.recuperar_interrumpidas(self.ajustes.interrupcion_s):
             log.warning("Ejecución %s marcada como interrumpida.", i)
-        e = self.ejecuciones.tomar_siguiente()
+        # Solo las de modelos que este procesador puede cargar: si la API de Windows y la de
+        # Docker (con detectron2) comparten la base, cada una toma lo suyo.
+        e = self.ejecuciones.tomar_siguiente(self._modelos_disponibles())
         if e is None:
             return False
         self.procesar(e)
@@ -90,7 +96,13 @@ class Procesador:
             if orto is None or orto.id != e.ortomosaico_id:
                 raise ErrorDominio("El ortomosaico del proyecto cambió o ya no existe. "
                                    "Lance la detección de nuevo.")
-            self._seguir(e.id, 0.01, "Preparando el ortomosaico")
+            modelo = self._modelo(e)
+            self._seguir(e.id, 0.01, "Cargando el modelo")
+            segmentador = self.catalogo.obtener(modelo)   # ModeloNoDisponible -> falla con el motivo
+            gsd = modelo.gsd_m if modelo.gsd_m is not None else self.ajustes.gsd_objetivo
+            repo.anotar(e.id, "info", f"Modelo «{modelo.nombre}» ({modelo.motor.value}), "
+                                      f"resolución del modelo {gsd:g} m/px.")
+            self._seguir(e.id, 0.02, "Preparando el ortomosaico")
             tesela = p.tamano_mosaico_px
             traslape = min(round(tesela * p.traslape_pct / 100), tesela - 1)
 
@@ -103,9 +115,9 @@ class Procesador:
                 repo.anotar(e.id, "info", f"Ortomosaico «{orto.nombre_archivo}»: {info.ancho} × "
                                           f"{info.alto} px. Mosaicos de {tesela} px con "
                                           f"{traslape} px de traslape.")
-                copas = segmentar_imagen(lector, self.segmentador, tesela, traslape,
+                copas = segmentar_imagen(lector, segmentador, tesela, traslape,
                                          self.ajustes.simplificar_px,
-                                         gsd_objetivo=self.ajustes.gsd_objetivo,
+                                         gsd_objetivo=gsd,
                                          al_mosaico=al_mosaico)
 
             self._seguir(e.id, FIN_MOSAICOS, "Uniendo y guardando resultados")
@@ -155,6 +167,19 @@ class Procesador:
                 "Ocurrió un error al procesar el ortomosaico. Revise la bitácora del servidor.")
             repo.anotar(e.id, "error", mensaje)
             repo.terminar(e.id, E.FALLIDO, "Falló")
+
+    def _modelos_disponibles(self) -> set[str]:
+        return {m.id for m in self.modelos.listar() if self.catalogo.estado(m)[0]}
+
+    def _modelo(self, e: Ejecucion) -> Modelo:
+        """El modelo de la ejecución; las anteriores al catálogo usan el predeterminado."""
+        modelo = self.modelos.obtener(e.modelo_id) if e.modelo_id else self.modelos.predeterminado()
+        if modelo is None:
+            raise ErrorDominio("El modelo elegido ya no existe. Lance la detección de nuevo.")
+        if modelo.retirado:
+            raise ErrorDominio(f"El modelo «{modelo.nombre}» fue retirado. Lance la detección "
+                               "con otro modelo.")
+        return modelo
 
     def _seguir(self, id_ejecucion: str, progreso: float, etapa: str,
                 n: int | None = None, total: int | None = None) -> None:

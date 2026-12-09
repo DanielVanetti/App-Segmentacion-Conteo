@@ -43,9 +43,18 @@ class TrabajoSalida(_Base):
     resumen: ResumenSalida | None
 
 
+class ModeloSalud(BaseModel):
+    id: str
+    nombre: str
+    motor: str
+    predeterminado: bool
+    disponible: bool
+    motivo: str | None = None
+
+
 class SaludSalida(BaseModel):
     ok: bool
-    modelo: str
+    modelo: str                       # nombre del modelo predeterminado ("" si no hay)
     clases: dict[int, str]
     tesela: int
     traslape: int
@@ -55,3 +64,4 @@ class SaludSalida(BaseModel):
     gsd_objetivo: float = 0.0         # m/px a la que se reescala el ortomosaico (0 = no reescala)
     persistencia: str = "memoria"     # "postgis" o "memoria" (proyectos)
     salidas_extra: list[str] = []     # salidas adicionales al GeoJSON que se generan (vista, mascara)
+    modelos: list[ModeloSalud] = []   # catálogo: los que se pueden elegir al lanzar una detección

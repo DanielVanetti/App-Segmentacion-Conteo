@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { Progress } from "@/shared/ui/progress";
 import { Bitacora } from "@/widgets/bitacora";
 import { esFinal } from "@/entities/trabajo";
+import { ETIQUETA_MOTOR } from "@/entities/modelo";
 import { formatearEntero } from "@/shared/lib/formato";
 import { rutaDePaso } from "@/shared/lib/pasos";
 
@@ -44,6 +45,15 @@ export function SeguimientoTrabajo({
           <span className="font-mono text-xs text-muted-foreground">
             {trabajo.id}
           </span>
+          {trabajo.modelo ? (
+            <span className="text-xs text-muted-foreground">
+              · Modelo{" "}
+              <span className="font-medium text-foreground">
+                {trabajo.modelo.nombre}
+              </span>{" "}
+              ({ETIQUETA_MOTOR[trabajo.modelo.motor]})
+            </span>
+          ) : null}
         </div>
         {enCurso ? (
           <Button

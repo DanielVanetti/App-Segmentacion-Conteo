@@ -8,3 +8,5 @@ export const claveProyectos = ["proyectos"] as const;
 export function claveProyecto(proyectoId: string) {
   return ["proyecto", proyectoId] as const;
 }
+
+export const claveModelos = ["modelos"] as const;

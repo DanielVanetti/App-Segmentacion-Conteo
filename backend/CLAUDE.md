@@ -69,7 +69,14 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - Cuadernos en `entrenamiento/cuadernos/` (sin salidas): YOLO v2 y detectree2 (Mask R-CNN R101-FPN, Detectron2). Comparten `emparejar_copas`: comparar frameworks por F1 y error de conteo; el mAP no es idéntico entre Ultralytics y COCOeval.
 - El cuaderno de detectree2 exporta para la API `model_api.pth` (solo pesos), `config.yaml` y `clases.json`. Pesados: en Drive, no en git (`*.pth` está en `.gitignore`).
 - Relleno: lo que no es imagen va en gris `RELLENO = 114` (`dominio/modelos.py`), igual en las teselas de entrenamiento y en la API.
-- detectree2 en la API (pendiente, Josué): adaptador `SegmentadorDetectron2` del puerto `Segmentador`, elegido con `MOTOR` en `contenedor.py`; detectron2 en un `requirements` aparte (no se instala en Windows).
+### Catálogo de modelos (YOLO y detectree2; migración 0003)
+- Tabla `modelo` y `ejecucion.modelo_id`. Se elige el modelo al lanzar cada detección (`modeloId`; sin él, el predeterminado) y la ejecución guarda cuál se usó. Retirar = borrado lógico (el historial conserva el nombre); 409 si una ejecución activa lo usa.
+- Subida: `POST /api/modelos` (front: pantalla **Modelos**) con el `best.pt` o el `<exp>_run.zip` de Colab tal cual. `adaptadores/paquete_modelo.py` reconoce el motor (YOLO: `weights/best.pt`; detectree2: `model_api.pth` + `config.yaml` + `clases.json`) y copia solo eso a `datos/modelos/<id>/`. La ruta se guarda **relativa a `DIR_DATOS`** (la misma base sirve a la API de Windows y a la de Docker).
+- `adaptadores/catalogo_segmentadores.py`: un segmentador por modelo, cargado **una sola vez** (al arrancar o al primer uso) y recordando el motivo si falla. Al subir se carga para validar (422 si no carga).
+- `SegmentadorDetectron2` (`adaptadores/segmentador_detectron2.py`): importa detectron2 al construirse; máscara → polígono con `cv2.findContours` (`segmentacion_comun.mascara_a_poligono`); filtra por `CLASES` o, si no coincide, por `idx_arbol` de `clases.json`.
+- **detectron2 no se instala en Windows**: ahí los modelos de detectree2 quedan "no disponibles" (se registran igual) y lanzar con ellos da 409. Para usarlos: `docker compose --profile detectree2 up -d --build` (API en 127.0.0.1:8001, `Dockerfile.detectree2`, `requirements-detectree2.txt`). Cada procesador solo toma de la cola las ejecuciones de modelos que puede cargar.
+- Sin modelos registrados, `RUTA_MODELO` (`modelos/best.pt`) se registra solo como predeterminado. `/trabajos` y `procesar.py` usan el predeterminado; `procesar.py --modelo` acepta `.pt`, zip o carpeta.
+- Pendiente: probar detectree2 de punta a punta en Docker con un `model_api.pth` real del equipo.
 
 ## Próximos pasos (en orden)
 1. Obtener `best.pt` y probar la API de punta a punta con `parcela_32.tif`.

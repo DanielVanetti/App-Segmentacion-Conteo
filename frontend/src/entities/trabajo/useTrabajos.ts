@@ -38,11 +38,18 @@ export function useTrabajos(proyectoId: string) {
   });
 }
 
+export interface SolicitudInferencia {
+  parametros: ParametrosInferencia;
+  /** Null o ausente: el modelo predeterminado. */
+  modeloId?: string | null;
+}
+
 export function useIniciarInferencia(proyectoId: string) {
   const cliente = useQueryClient();
 
-  return useMutation<TrabajoInferencia, Error, ParametrosInferencia>({
-    mutationFn: (parametros) => iniciarInferencia(proyectoId, parametros),
+  return useMutation<TrabajoInferencia, Error, SolicitudInferencia>({
+    mutationFn: ({ parametros, modeloId }) =>
+      iniciarInferencia(proyectoId, parametros, modeloId),
     onSuccess: () => {
       void cliente.invalidateQueries({ queryKey: claveTrabajos(proyectoId) });
       void cliente.invalidateQueries({ queryKey: claveProyectos });

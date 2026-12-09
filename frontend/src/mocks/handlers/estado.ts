@@ -7,6 +7,7 @@
 import { HttpResponse } from "msw";
 import type { Proyecto, RespuestaError } from "@/shared/api/types";
 import { COPAS, PROYECTO_CON_DATOS } from "../fixtures";
+import { reiniciarModelos } from "../modelos";
 import { reiniciarTrabajos } from "../trabajos";
 
 export const BASE = "/api";
@@ -83,6 +84,7 @@ export const PROYECTOS: Proyecto[] = proyectosIniciales();
 export function reiniciarDatosSimulados(): void {
   PROYECTOS.splice(0, PROYECTOS.length, ...proyectosIniciales());
   reiniciarTrabajos();
+  reiniciarModelos();
 }
 
 export function noEncontrado(mensaje: string) {

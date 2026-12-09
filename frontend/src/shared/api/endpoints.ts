@@ -9,6 +9,8 @@ import { request, requestConCuerpo } from "./client";
 import type {
   AreaInteres,
   Copa,
+  Modelo,
+  NuevoModelo,
   NuevoProyecto,
   Ortomosaico,
   ParametrosInferencia,
@@ -65,14 +67,16 @@ export function subirOrtomosaico(
 /* Inferencia — RF-06 a RF-12                                          */
 /* ------------------------------------------------------------------ */
 
+/** Sin `modeloId` el servidor usa el modelo predeterminado. */
 export function iniciarInferencia(
   proyectoId: string,
   parametros: ParametrosInferencia,
+  modeloId?: string | null,
 ): Promise<TrabajoInferencia> {
   return requestConCuerpo<TrabajoInferencia>(
     "POST",
     `/proyectos/${proyectoId}/trabajos`,
-    parametros,
+    modeloId ? { ...parametros, modeloId } : parametros,
   );
 }
 
@@ -101,6 +105,41 @@ export function cancelarTrabajo(
     `/proyectos/${proyectoId}/trabajos/${trabajoId}/cancelacion`,
     {},
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Modelos entrenados (YOLO y detectree2)                              */
+/* ------------------------------------------------------------------ */
+
+export function listarModelos(): Promise<Modelo[]> {
+  return request<Modelo[]>("/modelos");
+}
+
+/**
+ * Sube el best.pt de YOLO o el <exp>_run.zip de Colab tal como sale de Drive.
+ * El servidor saca lo que necesita, carga el modelo para validarlo y lo deja
+ * listo sin reiniciar. 422 si no lo reconoce o no carga.
+ */
+export function subirModelo(datos: NuevoModelo): Promise<Modelo> {
+  const cuerpo = new FormData();
+  // El nombre va explicito: el servidor reconoce el tipo por la extension.
+  cuerpo.append("archivo", datos.archivo, datos.archivo.name);
+  cuerpo.append("nombre", datos.nombre);
+  if (datos.descripcion) cuerpo.append("descripcion", datos.descripcion);
+  if (datos.motor) cuerpo.append("motor", datos.motor);
+  return request<Modelo>("/modelos", { method: "POST", body: cuerpo });
+}
+
+export function actualizarModelo(
+  modeloId: string,
+  cambios: Partial<Pick<Modelo, "nombre" | "descripcion" | "predeterminado">>,
+): Promise<Modelo> {
+  return requestConCuerpo<Modelo>("PATCH", `/modelos/${modeloId}`, cambios);
+}
+
+/** Ya no se puede elegir; los trabajos hechos con el conservan su nombre. */
+export function retirarModelo(modeloId: string): Promise<void> {
+  return request<void>(`/modelos/${modeloId}`, { method: "DELETE" });
 }
 
 /* ------------------------------------------------------------------ */

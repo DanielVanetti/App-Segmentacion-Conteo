@@ -1,7 +1,7 @@
 """
 Tablas de PostgreSQL/PostGIS (modelo de datos del informe, Tabla 27).
 
-Por ahora: proyecto, ortomosaico y ejecucion. Las siguientes (modelo, copa, correccion)
+Por ahora: proyecto, ortomosaico, modelo y ejecucion. Las siguientes (copa, correccion)
 se agregan con nuevas migraciones de Alembic en `migraciones/versions/`.
 
 Geometrías: la huella del ortomosaico se guarda en el sistema de referencia del archivo
@@ -52,6 +52,29 @@ ortomosaico = Table(
     Column("subido_en", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
+# Modelos entrenados que se pueden elegir al lanzar una detección (migración 0003).
+# Los archivos pesados quedan en disco (`ruta`); aquí solo los datos. Retirar = borrado
+# lógico (`retirado_en`), así el historial de ejecuciones conserva el nombre del modelo.
+modelo = Table(
+    "modelo", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("nombre", Text, nullable=False),
+    Column("descripcion", Text, nullable=False, server_default=""),
+    Column("motor", String(16), nullable=False),
+    Column("ruta", Text, nullable=False),
+    Column("clases", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("tam_entrada_px", Integer),
+    Column("gsd_m", Double),
+    Column("archivo_origen", Text, nullable=False, server_default=""),
+    Column("tamano_bytes", BigInteger, nullable=False, server_default="0"),
+    Column("predeterminado", Boolean, nullable=False, server_default="false"),
+    Column("creado_en", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("retirado_en", DateTime(timezone=True)),
+    # Un solo predeterminado, garantizado por la base.
+    Index("ux_modelo_predeterminado", "predeterminado", unique=True,
+          postgresql_where=text("predeterminado")),
+)
+
 # Cola de procesamiento (DD-02): el procesador toma filas 'en_cola' con
 # SELECT ... FOR UPDATE SKIP LOCKED. `latido` se renueva en cada mosaico; si deja de
 # moverse, el procesador se cayó y la ejecución se marca como fallida.
@@ -79,6 +102,8 @@ ejecucion = Table(
     Column("copas_guardadas", Integer),
     Column("area_total_m2", Double),
     Column("bitacora", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    # Modelo con que se detectó (NULL en las ejecuciones anteriores a la migración 0003).
+    Column("modelo_id", String(36), ForeignKey("modelo.id", ondelete="SET NULL")),
     Index("ix_ejecucion_cola", "estado", "creado_en"),
     # Una sola ejecución activa por proyecto, garantizado por la base.
     Index("ux_ejecucion_activa", "proyecto_id", unique=True,

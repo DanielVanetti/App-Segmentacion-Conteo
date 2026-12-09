@@ -1,0 +1,6 @@
+# Extra para usar modelos de detectree2 (Mask R-CNN de Detectron2) en la API.
+# detectron2 NO se instala en Windows: esto va en Linux, normalmente con Dockerfile.detectree2.
+# Va DESPUÉS de requirements.txt y de torch (detectron2 se compila contra el torch instalado):
+#   pip install -r requirements.txt
+#   pip install --no-build-isolation -r requirements-detectree2.txt
+detectron2 @ git+https://github.com/facebookresearch/detectron2.git

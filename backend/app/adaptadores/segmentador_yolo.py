@@ -6,31 +6,12 @@ from pathlib import Path
 
 import numpy as np
 from shapely.geometry import Polygon
-from shapely.validation import make_valid
 
+from app.adaptadores.segmentacion_comun import (contorno_a_poligono, poligonos as _poligonos,  # noqa: F401
+                                                resolver_ids_clases)
 from app.dominio.modelos import Deteccion
 
 log = logging.getLogger(__name__)
-
-
-def resolver_ids_clases(nombres_clases: dict[int, str], clases: tuple[str, ...]) -> list[int] | None:
-    """Convierte nombres de clase (p. ej. ("arbol",)) en los ids del modelo.
-
-    Devuelve None (= no filtrar, se aceptan todas las clases) si no se pidió ninguna
-    o si ninguna coincide con las del modelo (p. ej. un modelo viejo con la clase 'tree').
-    """
-    if not clases:
-        return None
-    por_nombre = {nombre: i for i, nombre in nombres_clases.items()}
-    ids = [por_nombre[c] for c in clases if c in por_nombre]
-    faltan = [c for c in clases if c not in por_nombre]
-    if faltan:
-        log.warning("El modelo no tiene la(s) clase(s) %s (tiene: %s).",
-                    faltan, list(nombres_clases.values()))
-    if not ids:
-        log.warning("Ninguna clase pedida existe en el modelo: no se filtra por clase.")
-        return None
-    return ids
 
 
 class SegmentadorYOLO:
@@ -54,6 +35,10 @@ class SegmentadorYOLO:
             [self.nombres_clases[i] for i in self._ids_clases]
             if self._ids_clases is not None else list(self.nombres_clases.values()))
         self._candado = threading.Lock()  # Ultralytics no es seguro entre hilos
+        # Lado de las teselas con que se entrenó (si el .pt lo guarda).
+        args = (getattr(self._modelo, "ckpt", None) or {}).get("train_args", {}) or {}
+        imgsz = args.get("imgsz")
+        self.tam_entrada_px: int | None = int(imgsz) if isinstance(imgsz, int) else None
 
     def segmentar(self, imagen_bgr: np.ndarray) -> list[Deteccion]:
         with self._candado:
@@ -74,25 +59,4 @@ class SegmentadorYOLO:
 
     def _a_poligono(self, puntos: np.ndarray) -> Polygon | None:
         """Convierte el contorno de la máscara en un polígono válido (o None si no sirve)."""
-        if len(puntos) < 3:
-            return None
-        p = Polygon(puntos)
-        if not p.is_valid:
-            # make_valid puede devolver una GeometryCollection con un MultiPolygon dentro:
-            # hay que bajar por todos los niveles hasta los polígonos (antes se perdían las copas grandes).
-            partes = _poligonos(make_valid(p))
-            if not partes:
-                return None
-            p = max(partes, key=lambda g: g.area)  # nos quedamos con la parte más grande
-        if p.is_empty or p.area < self._area_min:
-            return None
-        return p
-
-
-def _poligonos(geometria) -> list[Polygon]:
-    """Todos los polígonos que contiene una geometría, sin importar cuán anidada esté."""
-    if geometria.is_empty:
-        return []
-    if geometria.geom_type == "Polygon":
-        return [geometria]
-    return [p for g in getattr(geometria, "geoms", []) for p in _poligonos(g)]
+        return contorno_a_poligono(puntos, self._area_min)

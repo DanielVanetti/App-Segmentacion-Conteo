@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import contenedor as contenedor_mod
-from app.api import rutas_ejecuciones, rutas_proyectos, rutas_salud, rutas_trabajos
+from app.api import rutas_ejecuciones, rutas_modelos, rutas_proyectos, rutas_salud, rutas_trabajos
 from app.config import Config, cargar_env
 from app.contenedor import Contenedor
 from app.dominio import errores
@@ -32,6 +32,9 @@ CODIGOS_HTTP = {
     errores.OrtomosaicoNoEncontrado: 404,
     errores.EjecucionNoEncontrada: 404,
     errores.ResultadoNoDisponible: 404,
+    errores.ModeloNoEncontrado: 404,
+    errores.ModeloNoDisponible: 409,
+    errores.PaqueteModeloInvalido: 422,
     errores.Conflicto: 409,
     errores.DatosNoValidos: 422,
     errores.TrabajoNoTerminado: 409,
@@ -45,21 +48,23 @@ CODIGOS_HTTP = {
 def crear_app(construir: Callable[[Config], Contenedor] = contenedor_mod.construir) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # El modelo se carga UNA sola vez, al iniciar.
+        # Los modelos se cargan UNA sola vez, al iniciar (o al subirlos).
         app.state.contenedor = construir(Config.desde_entorno())
         yield
         app.state.contenedor.cerrar()
 
     app = FastAPI(
-        title="API de copas de árboles (YOLOv8-seg)",
-        description="Recibe un ortomosaico GeoTIFF y devuelve cada copa como polígono GeoJSON.",
-        version="2.0.0",
+        title="API de copas de árboles (YOLO y detectree2)",
+        description="Recibe un ortomosaico GeoTIFF y devuelve cada copa como polígono GeoJSON. "
+                    "El modelo (YOLO o detectree2) se elige en cada detección.",
+        version="2.2.0",
         lifespan=lifespan,
     )
     app.include_router(rutas_salud.router)
     app.include_router(rutas_trabajos.router)
     app.include_router(rutas_proyectos.router)
     app.include_router(rutas_ejecuciones.router)
+    app.include_router(rutas_modelos.router)
 
     # Todos los errores responden {"mensaje": ..., "detalle": ...} (contrato del frontend),
     # en español y sin trazas técnicas (RNF-11). El detalle técnico va a la bitácora.

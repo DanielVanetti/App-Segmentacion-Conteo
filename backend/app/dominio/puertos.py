@@ -11,7 +11,7 @@ from typing import Callable, Protocol
 import numpy as np
 
 from app.dominio.modelos import (Copa, Deteccion, Ejecucion, EstadoEjecucion, InfoImagen,
-                                 MetadatosRaster, Ortomosaico, Proyecto, Resumen, Trabajo)
+                                 MetadatosRaster, Modelo, Ortomosaico, Proyecto, Resumen, Trabajo)
 
 
 class LectorImagen(Protocol):
@@ -170,6 +170,10 @@ class RepositorioEjecuciones(Protocol):
         """La ejecución más reciente de cada proyecto (para el estado del proyecto)."""
         ...
 
+    def activas_con_modelo(self, id_modelo: str) -> int:
+        """Cuántas ejecuciones en cola o ejecutando usan ese modelo."""
+        ...
+
     def eliminar_proyecto(self, id_proyecto: str) -> None:
         """Borra las ejecuciones del proyecto (en PostGIS ya lo hace el ON DELETE CASCADE)."""
         ...
@@ -180,9 +184,10 @@ class RepositorioEjecuciones(Protocol):
         ...
 
     # --- lo usa el procesador ---
-    def tomar_siguiente(self) -> Ejecucion | None:
+    def tomar_siguiente(self, modelos: set[str] | None = None) -> Ejecucion | None:
         """Pasa la más antigua en cola a 'ejecutando' y la devuelve. Dos procesadores
-        nunca toman la misma."""
+        nunca toman la misma. Con `modelos`, solo las de esos modelos (o sin modelo): así
+        un procesador sin detectron2 no toma una detección de detectree2."""
         ...
 
     def avanzar(self, id_ejecucion: str, progreso: float, etapa: str,
@@ -203,4 +208,50 @@ class RepositorioEjecuciones(Protocol):
     def recuperar_interrumpidas(self, segundos_sin_latido: float) -> list[str]:
         """Marca como fallidas las que quedaron 'ejecutando' sin latido (el procesador
         se cayó). Devuelve sus ids."""
+        ...
+
+
+class RepositorioModelos(Protocol):
+    """Modelos registrados (tabla `modelo`). Retirar es un borrado lógico: las ejecuciones
+    viejas siguen diciendo con qué modelo se hicieron."""
+
+    def crear(self, modelo: Modelo) -> None: ...
+
+    def listar(self, incluir_retirados: bool = False) -> list[Modelo]:
+        """Del más antiguo al más reciente."""
+        ...
+
+    def obtener(self, id_modelo: str) -> Modelo | None:
+        """Incluye los retirados."""
+        ...
+
+    def actualizar(self, id_modelo: str, **campos) -> None:
+        """Cambia nombre o descripción."""
+        ...
+
+    def marcar_predeterminado(self, id_modelo: str) -> None:
+        """Deja a este como el único predeterminado."""
+        ...
+
+    def retirar(self, id_modelo: str) -> None:
+        """Lo marca como retirado y le quita el predeterminado."""
+        ...
+
+    def predeterminado(self) -> Modelo | None: ...
+
+
+class CatalogoSegmentadores(Protocol):
+    """Los segmentadores ya cargados en memoria, uno por modelo. Cada modelo se carga una
+    sola vez (al arrancar o la primera vez que se usa), nunca por solicitud."""
+
+    def obtener(self, modelo: Modelo) -> Segmentador:
+        """Lo carga si hace falta. Lanza ModeloNoDisponible (con el motivo) si no se puede."""
+        ...
+
+    def estado(self, modelo: Modelo) -> tuple[bool, str | None]:
+        """(disponible, motivo si no lo está). Lo carga si todavía no se intentó."""
+        ...
+
+    def descargar(self, id_modelo: str) -> None:
+        """Lo saca de memoria (y olvida el motivo de una falla anterior)."""
         ...

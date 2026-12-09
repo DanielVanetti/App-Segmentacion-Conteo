@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { ParametrosInferencia, RespuestaError, TrabajoInferencia } from "@/shared/api/types";
+import { MODELOS } from "../modelos";
 import { COPAS, ORTOMOSAICO, PROYECTO_CON_DATOS } from "../fixtures";
 import {
   cancelarTrabajo as cancelarTrabajoSimulado,
@@ -30,7 +31,26 @@ export const handlersTrabajos = [
       return HttpResponse.json(cuerpo, { status: 409 });
     }
 
-    const parametros = (await request.json()) as ParametrosInferencia;
+    const { modeloId, ...parametros } = (await request.json()) as ParametrosInferencia & {
+      modeloId?: string | null;
+    };
+    const modelo = modeloId
+      ? MODELOS.find((m) => m.id === modeloId)
+      : MODELOS.find((m) => m.predeterminado);
+    if (!modelo) {
+      return modeloId
+        ? noEncontrado("El modelo solicitado no existe.")
+        : HttpResponse.json<RespuestaError>(
+            { mensaje: "No hay ningun modelo registrado.", detalle: null },
+            { status: 409 },
+          );
+    }
+    if (!modelo.disponible) {
+      return HttpResponse.json<RespuestaError>(
+        { mensaje: `El modelo «${modelo.nombre}» no se puede usar: ${modelo.motivo}`, detalle: null },
+        { status: 409 },
+      );
+    }
 
     // Tamano en pixeles a partir de la extension real y la resolucion declarada.
     const metrosPorPixel = ORTOMOSAICO.resolucionCmPorPixel / 100;
@@ -45,6 +65,7 @@ export const handlersTrabajos = [
       parametros,
       mosaicosTotales: contarMosaicos(anchoPx, altoPx, parametros),
       copasAlTerminar: COPAS.length,
+      modelo: { id: modelo.id, nombre: modelo.nombre, motor: modelo.motor },
     });
 
     proyecto.estado = "procesando";

@@ -59,6 +59,9 @@ export function Shell() {
   const paso = pasoDesdeRuta(ubicacion.pathname);
 
   const migas: Miga[] = [{ etiqueta: "Proyectos", a: "/proyectos" }];
+  if (ubicacion.pathname.startsWith("/modelos")) {
+    migas.push({ etiqueta: "Modelos" });
+  }
   if (proyectoId) {
     migas.push({
       etiqueta: proyecto?.nombre ?? proyectoId,
@@ -83,7 +86,20 @@ export function Shell() {
             |
           </span>
           <MigasDePan migas={migas} />
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <NavLink
+              to="/modelos"
+              className={({ isActive }) =>
+                cn(
+                  "rounded-md px-2.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )
+              }
+            >
+              Modelos
+            </NavLink>
             <AlternarTema />
           </div>
         </div>

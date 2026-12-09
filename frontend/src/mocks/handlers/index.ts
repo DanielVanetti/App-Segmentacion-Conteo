@@ -3,6 +3,7 @@
  */
 import { handlersDatos } from "./datos";
 import { handlersExportacion } from "./exportacion";
+import { handlersModelos } from "./modelos";
 import { handlersProyectos } from "./proyectos";
 import { handlersTrabajos } from "./trabajos";
 
@@ -13,4 +14,5 @@ export const handlers = [
   ...handlersDatos,
   ...handlersTrabajos,
   ...handlersExportacion,
+  ...handlersModelos,
 ];

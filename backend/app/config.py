@@ -53,6 +53,9 @@ class Config:
     procesador_integrado: bool = True
     espera_cola_s: float = 2.0      # cada cuánto el procesador revisa la cola vacía
     interrupcion_s: float = 300.0   # sin avance por más de esto = procesador caído
+    # --- Modelos (catálogo: YOLO y detectree2)
+    max_mb_modelo: int = 2000       # tamaño máximo del zip o .pt que se sube
+    dispositivo: str = "cpu"        # Detectron2: "cpu" o "cuda"
 
     @classmethod
     def desde_entorno(cls) -> "Config":
@@ -79,6 +82,8 @@ class Config:
             generar_vista=_a_bool(os.getenv("GENERAR_VISTA", "1")),
             generar_mascara=_a_bool(os.getenv("GENERAR_MASCARA", "1")),
             vista_lado_max=int(os.getenv("VISTA_LADO_MAX", 3000)),
+            max_mb_modelo=int(os.getenv("MAX_MB_MODELO", 2000)),
+            dispositivo=os.getenv("DISPOSITIVO", "cpu"),
         )
         if not 0 <= cfg.traslape < cfg.tesela:
             raise ValueError("TRASLAPE debe ser mayor o igual a 0 y menor que TESELA")

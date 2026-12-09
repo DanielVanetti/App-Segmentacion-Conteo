@@ -35,8 +35,8 @@ export function ProcesamientoPage() {
           Procesamiento
         </h1>
         <p className="text-sm text-muted-foreground">
-          Configure el recorte y los umbrales, ejecute la deteccion y siga su
-          avance. Puede navegar a otras pantallas sin perder el seguimiento.
+          Elija el modelo, configure el recorte y los umbrales, ejecute la
+          deteccion y siga su avance. Puede navegar a otras pantallas sin perder el seguimiento.
         </p>
       </header>
 
@@ -59,9 +59,9 @@ export function ProcesamientoPage() {
               <ConfiguracionInferencia
                 ejecutando={iniciar.isPending}
                 error={iniciar.error}
-                onEjecutar={(p) => {
+                onEjecutar={(parametros, modeloId) => {
                   setForzarConfiguracion(false);
-                  iniciar.mutate(p);
+                  iniciar.mutate({ parametros, modeloId });
                 }}
               />
             ) : ultimo ? (

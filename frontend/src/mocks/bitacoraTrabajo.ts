@@ -1,5 +1,5 @@
 /** Etapas y bitacora del trabajo de inferencia simulado. */
-import type { EntradaBitacora, ParametrosInferencia } from "../shared/api/types";
+import type { EntradaBitacora, ParametrosInferencia, ModeloResumen } from "../shared/api/types";
 
 /** Cuanto tarda el trabajo simulado, de principio a fin. */
 export const DURACION_MS = 40_000;
@@ -27,6 +27,7 @@ export interface Almacenado {
   mosaicosTotales: number;
   copasAlTerminar: number;
   canceladoEnMs: number | null;
+  modelo: ModeloResumen | null;
 }
 
 export function etapaDe(fraccion: number): string {
@@ -46,7 +47,9 @@ export function bitacoraDe(t: Almacenado, fraccion: number): EntradaBitacora[] {
       {
         momento: marca(t.iniciadoEnMs, 0),
         nivel: "info",
-        mensaje: `Trabajo ${t.id} en cola.`,
+        mensaje: t.modelo
+          ? `Trabajo ${t.id} en cola con el modelo «${t.modelo.nombre}» (${t.modelo.motor}).`
+          : `Trabajo ${t.id} en cola.`,
       },
     ],
     [

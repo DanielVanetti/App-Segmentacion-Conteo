@@ -10,6 +10,7 @@
  * respuesta y su avance en el tiempo.
  */
 import type {
+  ModeloResumen,
   ParametrosInferencia,
   TrabajoInferencia,
 } from "../shared/api/types";
@@ -89,6 +90,7 @@ function proyectar(t: Almacenado, ahoraMs: number): TrabajoInferencia {
         ? new Date(t.canceladoEnMs as number).toISOString()
         : null,
     copasDetectadas: completado ? t.copasAlTerminar : null,
+    modelo: t.modelo,
     bitacora: bitacoraDe(t, fraccion),
   };
 }
@@ -99,12 +101,14 @@ export function crearTrabajo(datos: {
   parametros: ParametrosInferencia;
   mosaicosTotales: number;
   copasAlTerminar: number;
+  modelo?: ModeloResumen | null;
 }): TrabajoInferencia {
   const almacenado: Almacenado = {
     id: `tr-${Date.now().toString(36)}`,
     iniciadoEnMs: Date.now(),
     canceladoEnMs: null,
     ...datos,
+    modelo: datos.modelo ?? null,
   };
   trabajos.unshift(almacenado);
   return proyectar(almacenado, Date.now());

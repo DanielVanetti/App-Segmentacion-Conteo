@@ -39,14 +39,14 @@ class RepositorioEjecucionesPostgis:
             iniciado_en=_iso(f.iniciado_en), finalizado_en=_iso(f.finalizado_en),
             copas_detectadas=f.copas_detectadas, copas_guardadas=f.copas_guardadas,
             area_total_m2=f.area_total_m2, cancelacion_solicitada=f.cancelacion_solicitada,
-            bitacora=[EntradaBitacora(**b) for b in f.bitacora])
+            bitacora=[EntradaBitacora(**b) for b in f.bitacora], modelo_id=f.modelo_id)
 
     def crear(self, e: Ejecucion) -> None:
         valores = dict(
             id=e.id, proyecto_id=e.proyecto_id, ortomosaico_id=e.ortomosaico_id,
             estado=e.estado.value, parametros=asdict(e.parametros), etapa=e.etapa,
             creado_en=datetime.fromisoformat(e.creado_en),
-            bitacora=[asdict(b) for b in e.bitacora])
+            bitacora=[asdict(b) for b in e.bitacora], modelo_id=e.modelo_id)
         try:
             with self._motor.begin() as cx:
                 cx.execute(t.insert().values(**valores))
@@ -79,6 +79,11 @@ class RepositorioEjecucionesPostgis:
         with self._motor.connect() as cx:
             return {f.proyecto_id: self._a_ejecucion(f) for f in cx.execute(consulta)}
 
+    def activas_con_modelo(self, id_modelo: str) -> int:
+        with self._motor.connect() as cx:
+            return cx.execute(select(func.count()).select_from(t).where(
+                t.c.modelo_id == id_modelo, t.c.estado.in_(ACTIVOS))).scalar_one()
+
     def eliminar_proyecto(self, id_proyecto: str) -> None:
         with self._motor.begin() as cx:   # normalmente ya lo hizo el CASCADE
             cx.execute(delete(t).where(t.c.proyecto_id == id_proyecto))
@@ -99,9 +104,12 @@ class RepositorioEjecucionesPostgis:
         return self.obtener(id_ejecucion)
 
     # --- procesador ------------------------------------------------------------
-    def tomar_siguiente(self) -> Ejecucion | None:
+    def tomar_siguiente(self, modelos: set[str] | None = None) -> Ejecucion | None:
         # SKIP LOCKED: si hay varios procesadores, cada uno toma una fila distinta.
-        siguiente = (select(t.c.id).where(t.c.estado == E.EN_COLA.value)
+        condicion = t.c.estado == E.EN_COLA.value
+        if modelos is not None:   # solo las que este procesador puede correr
+            condicion = condicion & (t.c.modelo_id.is_(None) | t.c.modelo_id.in_(sorted(modelos)))
+        siguiente = (select(t.c.id).where(condicion)
                      .order_by(t.c.creado_en, t.c.id).limit(1)
                      .with_for_update(skip_locked=True).scalar_subquery())
         with self._motor.begin() as cx:

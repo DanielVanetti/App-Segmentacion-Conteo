@@ -195,3 +195,40 @@ class Ejecucion:
     area_total_m2: float | None = None
     cancelacion_solicitada: bool = False
     bitacora: list[EntradaBitacora] = field(default_factory=list)
+    modelo_id: str | None = None          # modelo con que se detectó (None = ejecuciones viejas)
+
+
+# --- Modelos de detección (tabla `modelo` del informe) ---------------------------
+
+class MotorModelo(str, Enum):
+    YOLO = "yolo"                # Ultralytics YOLO-seg: un archivo .pt
+    DETECTREE2 = "detectree2"    # Mask R-CNN (Detectron2): model_api.pth + config.yaml + clases.json
+
+
+# Motivo con que un modelo de detectree2 queda "no disponible" en un servidor sin detectron2.
+# Ese modelo se registra igual (se podrá usar con la imagen Docker de detectree2).
+SIN_DETECTRON2 = ("detectron2 no está instalado en este servidor (no se instala en Windows). "
+                  "Para usar modelos de detectree2, corra la API con la imagen Docker de "
+                  "detectree2 (ver backend/README.md).")
+
+
+@dataclass
+class Modelo:
+    """Un modelo entrenado que se puede elegir al lanzar una detección."""
+    id: str
+    nombre: str
+    motor: MotorModelo
+    ruta: str                    # YOLO: el .pt. detectree2: la carpeta con los tres archivos
+    descripcion: str = ""
+    clases: dict[int, str] = field(default_factory=dict)
+    tam_entrada_px: int | None = None    # lado de las teselas con que se entrenó
+    gsd_m: float | None = None           # resolución (m/px) con que se entrenó
+    archivo_origen: str = ""             # nombre del archivo subido (zip o .pt)
+    tamano_bytes: int = 0
+    predeterminado: bool = False
+    creado_en: str = field(default_factory=ahora)
+    retirado_en: str | None = None       # borrado lógico: el historial conserva el nombre
+
+    @property
+    def retirado(self) -> bool:
+        return self.retirado_en is not None

@@ -7,8 +7,9 @@ from typing import Literal
 
 from pydantic import Field
 
+from app.api.esquemas_modelos import ModeloResumen
 from app.api.esquemas_proyectos import _Camel
-from app.dominio.modelos import Ejecucion, ParametrosEjecucion
+from app.dominio.modelos import Ejecucion, Modelo, ParametrosEjecucion
 
 EstadoTrabajo = Literal["en_cola", "ejecutando", "completado", "fallido", "cancelado"]
 NivelBitacora = Literal["info", "advertencia", "error"]
@@ -25,6 +26,11 @@ class ParametrosInferencia(_Camel):
     def a_dominio(self) -> ParametrosEjecucion:
         return ParametrosEjecucion(self.tamano_mosaico_px, self.traslape_pct,
                                    self.confianza_minima, self.area_minima_m2)
+
+
+class LanzarInferencia(ParametrosInferencia):
+    modelo_id: str | None = Field(None, description="Modelo con que detectar (GET /api/modelos). "
+                                  "Sin él se usa el predeterminado.")
 
 
 class EntradaBitacoraSalida(_Camel):
@@ -51,10 +57,13 @@ class TrabajoInferenciaSalida(_Camel):
     area_total_m2: float | None
     cancelacion_solicitada: bool
     url_resultado: str | None = Field(description="GeoJSON en EPSG:4326, si terminó.")
+    modelo: ModeloResumen | None = Field(description="Modelo con que se detectó (null en las "
+                                         "ejecuciones anteriores al catálogo de modelos).")
     bitacora: list[EntradaBitacoraSalida]
 
     @classmethod
-    def desde(cls, e: Ejecucion, url_resultado: str) -> "TrabajoInferenciaSalida":
+    def desde(cls, e: Ejecucion, url_resultado: str,
+              modelo: Modelo | None = None) -> "TrabajoInferenciaSalida":
         p = e.parametros
         return cls(
             id=e.id, proyecto_id=e.proyecto_id, ortomosaico_id=e.ortomosaico_id,
@@ -68,6 +77,8 @@ class TrabajoInferenciaSalida(_Camel):
             copas_detectadas=e.copas_detectadas, copas_guardadas=e.copas_guardadas,
             area_total_m2=e.area_total_m2, cancelacion_solicitada=e.cancelacion_solicitada,
             url_resultado=url_resultado if e.estado.value == "completado" else None,
+            modelo=ModeloResumen(id=modelo.id, nombre=modelo.nombre, motor=modelo.motor.value)
+            if modelo else None,
             bitacora=[EntradaBitacoraSalida(momento=b.momento, nivel=b.nivel, mensaje=b.mensaje)
                       for b in e.bitacora],
         )

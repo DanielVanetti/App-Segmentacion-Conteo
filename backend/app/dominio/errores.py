@@ -57,5 +57,18 @@ class EjecucionNoEncontrada(ErrorDominio):
     """No existe esa ejecución en el proyecto (HTTP 404)."""
 
 
+class ModeloNoEncontrado(ErrorDominio):
+    """No existe ese modelo o fue retirado (HTTP 404)."""
+
+
+class ModeloNoDisponible(ErrorDominio):
+    """El modelo existe pero no se puede usar en este servidor (p. ej. detectron2 no está
+    instalado, o no hay ningún modelo cargado) (HTTP 409)."""
+
+
+class PaqueteModeloInvalido(ErrorDominio):
+    """Lo subido no es un modelo que la API sepa usar (HTTP 422)."""
+
+
 class EjecucionCancelada(Exception):
     """Interna del procesador: se pidió cancelar y se detiene entre mosaicos. No llega a HTTP."""

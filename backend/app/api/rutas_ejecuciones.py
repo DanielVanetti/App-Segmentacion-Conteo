@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 
 from app.api.dependencias import obtener_ejecuciones
-from app.api.esquemas_ejecuciones import ParametrosInferencia, TrabajoInferenciaSalida
+from app.api.esquemas_ejecuciones import LanzarInferencia, TrabajoInferenciaSalida
 from app.api.esquemas_proyectos import RespuestaError
 from app.api.rutas_proyectos import PREFIJO
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
@@ -21,32 +21,39 @@ router = APIRouter(prefix=f"{PREFIJO}/proyectos/{{id_proyecto}}/trabajos", tags=
 ERRORES = {c: {"model": RespuestaError} for c in (404, 409, 422)}
 
 
-def _salida(e) -> TrabajoInferenciaSalida:
+def _salida(e, servicio: ServicioEjecuciones,
+            modelos: dict | None = None) -> TrabajoInferenciaSalida:
     url = f"{PREFIJO}/proyectos/{e.proyecto_id}/trabajos/{e.id}/resultado"
-    return TrabajoInferenciaSalida.desde(e, url)
+    if modelos is None:
+        modelos = servicio.modelos_por_id()
+    return TrabajoInferenciaSalida.desde(e, url, modelos.get(e.modelo_id))
 
 
 @router.post("", status_code=202, response_model=TrabajoInferenciaSalida, responses=ERRORES,
              summary="Lanzar la detección de copas",
-             description="Deja la ejecución en cola y responde de inmediato. 409 si el "
-                         "proyecto no tiene ortomosaico o ya tiene una detección en curso.")
-def lanzar(id_proyecto: str, parametros: ParametrosInferencia | None = None,
+             description="Deja la ejecución en cola y responde de inmediato. `modeloId` elige "
+                         "el modelo (sin él, el predeterminado). 404 si el modelo no existe; "
+                         "409 si no se puede usar en este servidor, si el proyecto no tiene "
+                         "ortomosaico o si ya tiene una detección en curso.")
+def lanzar(id_proyecto: str, parametros: LanzarInferencia | None = None,
            servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
-    parametros = parametros or ParametrosInferencia()
-    return _salida(servicio.lanzar(id_proyecto, parametros.a_dominio()))
+    parametros = parametros or LanzarInferencia()
+    return _salida(servicio.lanzar(id_proyecto, parametros.a_dominio(), parametros.modelo_id),
+                   servicio)
 
 
 @router.get("", response_model=list[TrabajoInferenciaSalida], responses={404: ERRORES[404]},
             summary="Historial de ejecuciones del proyecto (la más reciente primero)")
 def listar(id_proyecto: str, servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
-    return [_salida(e) for e in servicio.listar(id_proyecto)]
+    modelos = servicio.modelos_por_id()
+    return [_salida(e, servicio, modelos) for e in servicio.listar(id_proyecto)]
 
 
 @router.get("/{id_trabajo}", response_model=TrabajoInferenciaSalida,
             responses={404: ERRORES[404]}, summary="Estado y avance de una ejecución")
 def obtener(id_proyecto: str, id_trabajo: str,
             servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
-    return _salida(servicio.obtener(id_proyecto, id_trabajo))
+    return _salida(servicio.obtener(id_proyecto, id_trabajo), servicio)
 
 
 @router.post("/{id_trabajo}/cancelacion", response_model=TrabajoInferenciaSalida,
@@ -56,7 +63,7 @@ def obtener(id_proyecto: str, id_trabajo: str,
                          "pasa a true y el estado cambia a `cancelado` poco después.")
 def cancelar(id_proyecto: str, id_trabajo: str,
              servicio: ServicioEjecuciones = Depends(obtener_ejecuciones)):
-    return _salida(servicio.cancelar(id_proyecto, id_trabajo))
+    return _salida(servicio.cancelar(id_proyecto, id_trabajo), servicio)
 
 
 @router.get("/{id_trabajo}/resultado", response_class=FileResponse,

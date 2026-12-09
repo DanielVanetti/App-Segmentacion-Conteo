@@ -47,7 +47,7 @@ def repo():
 
     motor = create_engine(URL, connect_args={"connect_timeout": 10})
     with motor.begin() as cx:
-        cx.execute(text("DROP TABLE IF EXISTS ejecucion, ortomosaico, proyecto, alembic_version CASCADE"))
+        cx.execute(text("DROP TABLE IF EXISTS ejecucion, modelo, ortomosaico, proyecto, alembic_version CASCADE"))
     cfg = ConfigAlembic(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
     cfg.set_main_option("script_location",
                         os.path.join(os.path.dirname(__file__), "..", "migraciones"))
@@ -179,3 +179,45 @@ def test_interrumpidas_y_cascada(repo, repo_ej):
 
     repo.eliminar("pa")                        # ON DELETE CASCADE
     assert repo_ej.obtener("x") is None
+
+
+def test_modelos_y_modelo_de_la_ejecucion(repo, repo_ej):
+    from sqlalchemy.exc import IntegrityError
+
+    from app.adaptadores.bd.repositorio_modelos_postgis import RepositorioModelosPostgis
+    from app.dominio.modelos import Modelo, MotorModelo
+
+    rm = RepositorioModelosPostgis(repo._motor)
+    a = Modelo(id="ma", nombre="YOLO fold1", motor=MotorModelo.YOLO, ruta="/m/a.pt",
+               clases={0: "arbol", 1: "grupo"}, tam_entrada_px=1024, gsd_m=0.05,
+               predeterminado=True)
+    b = Modelo(id="mb", nombre="Mask R-CNN", motor=MotorModelo.DETECTREE2, ruta="/m/b",
+               creado_en="2099-01-01T00:00:00+00:00")
+    rm.crear(a)
+    rm.crear(b)
+    assert [m.id for m in rm.listar()] == ["ma", "mb"]
+    leido = rm.obtener("ma")
+    assert leido.clases == {0: "arbol", 1: "grupo"} and leido.motor == MotorModelo.YOLO
+    assert rm.predeterminado().id == "ma"
+
+    rm.marcar_predeterminado("mb")
+    assert rm.predeterminado().id == "mb" and not rm.obtener("ma").predeterminado
+    with pytest.raises(IntegrityError):    # la base no deja dos predeterminados
+        with repo._motor.begin() as cx:
+            from sqlalchemy import text
+            cx.execute(text("UPDATE modelo SET predeterminado = true"))
+
+    rm.actualizar("ma", nombre="Otro nombre")
+    assert rm.obtener("ma").nombre == "Otro nombre"
+
+    # La ejecución guarda el modelo; retirarlo no lo borra del historial.
+    e = _ej("e1")
+    e.modelo_id = "ma"
+    repo_ej.crear(e)
+    assert repo_ej.obtener("e1").modelo_id == "ma"
+    assert repo_ej.activas_con_modelo("ma") == 1 and repo_ej.activas_con_modelo("mb") == 0
+    assert repo_ej.tomar_siguiente({"mb"}) is None          # no puede con el modelo "ma"
+    rm.retirar("ma")
+    assert [m.id for m in rm.listar()] == ["mb"]
+    assert rm.obtener("ma").retirado and len(rm.listar(incluir_retirados=True)) == 2
+    assert repo_ej.obtener("e1").modelo_id == "ma"

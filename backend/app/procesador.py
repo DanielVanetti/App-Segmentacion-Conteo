@@ -3,8 +3,9 @@ Servicio de procesamiento aparte de la API (DD-01).
 
     .\.venv\Scripts\python.exe -m app.procesador
 
-Lee la cola de ejecuciones en PostgreSQL (DATABASE_URL), carga el modelo una sola vez y
-procesa de a una. Con Ctrl+C se detiene; la ejecución en curso queda como fallida
+Lee la cola de ejecuciones en PostgreSQL (DATABASE_URL) y procesa de a una. Carga todos los
+modelos registrados al arrancar (una sola vez); uno que se registre después se carga la
+primera vez que una ejecución lo pida. Con Ctrl+C se detiene; la ejecución en curso queda como fallida
 ("Interrumpida") y se puede lanzar de nuevo. Para usarlo, arranque la API con
 PROCESADOR_INTEGRADO=0, así no hay dos procesadores compitiendo por el modelo.
 """
@@ -21,7 +22,7 @@ def main() -> int:
     cargar_env()
     from app.adaptadores.archivos_proyecto_local import ArchivosProyectoLocal
     from app.config import Config
-    from app.contenedor import construir_procesador, construir_repositorios, construir_segmentador
+    from app.contenedor import construir_catalogo, construir_procesador, construir_repositorios
 
     config = Config.desde_entorno()
     if not config.database_url:
@@ -29,7 +30,7 @@ def main() -> int:
               "(ver backend/.env.example).", file=sys.stderr)
         return 1
     repos = construir_repositorios(config)
-    procesador = construir_procesador(config, repos, construir_segmentador(config),
+    procesador = construir_procesador(config, repos, construir_catalogo(config, repos),
                                       ArchivosProyectoLocal(config.dir_datos))
     hilo = threading.Thread(target=procesador.ciclo, name="procesador")
     hilo.start()

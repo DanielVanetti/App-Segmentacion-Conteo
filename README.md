@@ -7,12 +7,12 @@ Segmentación por instancia y conteo de copas de árboles en ortomosaicos de VAN
 
 ```
 App_Segmentacion_Conteo/
-├── backend/                  API FastAPI + YOLOv8-seg (Python)
+├── backend/                  API FastAPI + YOLO / detectree2 (Python)
 │   ├── app/                  servicio: subir GeoTIFF → teselar → predecir → GeoJSON
 │   ├── herramientas/
 │   │   ├── hacer_teselas_multi/  offline: varias parcelas → datasets YOLO, COCO y detectree2
 │   │   └── hacer_teselas/        versión anterior, de una sola parcela
-│   ├── modelos/best.pt       pesos del modelo
+│   ├── modelos/best.pt       modelo inicial (los demás se suben desde la pantalla Modelos)
 │   └── tests/
 ├── entrenamiento/
 │   └── cuadernos/            Colab: YOLO (v2) y detectree2 / Mask R-CNN, mismas métricas
@@ -64,8 +64,30 @@ Copy-Item .env.example .env
 | POST | `/api/proyectos/{id}/trabajos/{idTrabajo}/cancelacion` | RF-12 |
 | GET | `/api/proyectos/{id}/trabajos/{idTrabajo}/resultado` (GeoJSON) | RF-13 |
 | GET | `/api/proyectos/{id}/trabajos/{idTrabajo}/vista` (PNG) y `/mascara` (GeoTIFF con el id de cada copa) | — |
+| GET / POST | `/api/modelos` (subir el `best.pt` o el `<exp>_run.zip` de Colab) | — |
+| GET / PATCH / DELETE | `/api/modelos/{id}` (renombrar, predeterminado, retirar) | — |
 
 Los errores responden `{"mensaje": "...", "detalle": ...}` en español (RNF-11).
+
+**Modelos (YOLO y detectree2).** Se suben desde la pantalla **Modelos** del front (o
+`POST /api/modelos`) tal como salen de Colab: el `best.pt` suelto o el `<exp>_run.zip` que
+el cuaderno deja en Drive (`resultados/`). La API reconoce el motor (YOLO: `weights/best.pt`;
+detectree2: `model_api.pth` + `config.yaml` + `clases.json`), lo carga para validarlo y lo deja
+listo sin reiniciar. Al lanzar cada detección se elige el modelo (`modeloId`; sin él, el
+predeterminado) y el trabajo guarda cuál se usó. Si no hay modelos, `modelos/best.pt` se
+registra solo como predeterminado.
+
+**detectree2 necesita Linux** (detectron2 no se instala en Windows). En Windows esos modelos
+se registran pero quedan "no disponibles". Para usarlos, la API con detectron2 corre en Docker
+(puerto **8001**, misma base y mismos `datos/`):
+
+```powershell
+docker compose --profile detectree2 up -d --build
+```
+
+y el front apunta a ella con `VITE_PROXY_API=http://127.0.0.1:8001`. Ahí funcionan los dos
+motores. Si las dos APIs corren a la vez, cada procesador solo toma las detecciones de los
+modelos que puede cargar.
 
 **Procesamiento.** Por defecto la API corre el procesador en un hilo. Para tenerlo aparte
 (DD-01: si se cae o se reinicia, la API sigue respondiendo), en dos terminales:

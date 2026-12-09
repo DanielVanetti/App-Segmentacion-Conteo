@@ -6,10 +6,11 @@ pesado lo hace el procesador (servicios/procesador.py), que puede ser otro proce
 
 import uuid
 from pathlib import Path
+from typing import Callable
 
 from app.dominio import errores
 from app.dominio.modelos import (ARCHIVOS_SALIDA, Ejecucion, EntradaBitacora, EstadoEjecucion,
-                                 ParametrosEjecucion, ahora)
+                                 Modelo, ParametrosEjecucion, ahora)
 from app.dominio.puertos import ArchivosProyecto, RepositorioEjecuciones, RepositorioProyectos
 
 TAMANO_MIN, TAMANO_MAX = 256, 4096
@@ -33,30 +34,39 @@ def validar_parametros(p: ParametrosEjecucion) -> None:
 
 class ServicioEjecuciones:
     def __init__(self, repositorio: RepositorioEjecuciones, proyectos: RepositorioProyectos,
-                 archivos: ArchivosProyecto, tesela_modelo: int, confianza_modelo: float):
+                 archivos: ArchivosProyecto, tesela_modelo: int, confianza_modelo: float,
+                 elegir_modelo: Callable[[str | None], Modelo],
+                 modelos_por_id: Callable[[], dict[str, Modelo]] = dict):
         self.repositorio = repositorio
         self.proyectos = proyectos
         self.archivos = archivos
-        self.tesela_modelo = tesela_modelo
+        self.tesela_modelo = tesela_modelo      # respaldo si el modelo no dice con qué tesela se entrenó
         self.confianza_modelo = confianza_modelo
+        # El modelo pedido (o el predeterminado si es None), ya comprobado que se puede usar.
+        self.elegir_modelo = elegir_modelo
+        self.modelos_por_id = modelos_por_id    # todos, retirados incluidos (para el historial)
 
     def _proyecto(self, id_proyecto: str) -> None:
         if self.proyectos.obtener(id_proyecto) is None:
             raise errores.ProyectoNoEncontrado("El proyecto solicitado no existe.")
 
-    def lanzar(self, id_proyecto: str, parametros: ParametrosEjecucion) -> Ejecucion:
+    def lanzar(self, id_proyecto: str, parametros: ParametrosEjecucion,
+               id_modelo: str | None = None) -> Ejecucion:
         self._proyecto(id_proyecto)
         orto = self.proyectos.obtener_ortomosaico(id_proyecto)
         if orto is None:
             raise errores.Conflicto("El proyecto no tiene una imagen cargada. Cargue el "
                                     "ortomosaico antes de ejecutar la detección.")
         validar_parametros(parametros)
+        modelo = self.elegir_modelo(id_modelo)   # 404 si no existe, 409 si no se puede usar
 
-        bitacora = [EntradaBitacora(ahora(), "info", "Detección en cola.")]
-        if parametros.tamano_mosaico_px != self.tesela_modelo:
+        tesela_modelo = modelo.tam_entrada_px or self.tesela_modelo
+        bitacora = [EntradaBitacora(ahora(), "info", f"Detección en cola con el modelo "
+                                                     f"«{modelo.nombre}» ({modelo.motor.value}).")]
+        if parametros.tamano_mosaico_px != tesela_modelo:
             bitacora.append(EntradaBitacora(
                 ahora(), "advertencia",
-                f"El modelo se entrenó con mosaicos de {self.tesela_modelo} px y se pidieron "
+                f"El modelo se entrenó con mosaicos de {tesela_modelo} px y se pidieron "
                 f"{parametros.tamano_mosaico_px} px: los resultados pueden empeorar."))
         if parametros.confianza_minima < self.confianza_modelo:
             bitacora.append(EntradaBitacora(
@@ -65,7 +75,8 @@ class ServicioEjecuciones:
                 f"{self.confianza_modelo:g}; no habrá copas por debajo de ese valor."))
 
         ejecucion = Ejecucion(id=str(uuid.uuid4()), proyecto_id=id_proyecto,
-                              ortomosaico_id=orto.id, parametros=parametros, bitacora=bitacora)
+                              ortomosaico_id=orto.id, parametros=parametros, bitacora=bitacora,
+                              modelo_id=modelo.id)
         self.repositorio.crear(ejecucion)   # Conflicto si ya hay una activa
         return ejecucion
 

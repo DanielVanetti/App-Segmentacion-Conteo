@@ -318,9 +318,12 @@ etapa nombrada, mosaico N de M, bitácora fechada y botón de cancelar. El progr
 tiempo transcurrido** en cada consulta, no de un temporizador: el mock no tiene relojes que
 limpiar y las pruebas pueden fijar el instante.
 
-**Decisión sobre el modelo.** No se ofrece selector de arquitectura ni de pesos. Mientras no haya
-modelo entrenado, un desplegable con Mask R-CNN, U-Net o SAM sugeriría una comparación que nadie
-ha hecho. En su lugar hay una nota que dice qué irá ahí.
+**Decisión sobre el modelo (revisada en diciembre de 2026).** Al principio no había selector de
+modelo: sin modelos entrenados, un desplegable con arquitecturas sugería una comparación que nadie
+había hecho. Ya hay modelos YOLO y detectree2 entrenados, así que la pantalla de Procesamiento
+tiene un desplegable con los modelos que se subieron en la pantalla **Modelos** (`/modelos`). El
+predeterminado viene marcado. Los que el servidor no puede cargar (detectree2 en Windows) aparecen
+deshabilitados con el motivo. Cada trabajo guarda y muestra qué modelo usó.
 
 **Formatos que quedan fuera, con el motivo visible.** GeoPackage (es SQLite), Shapefile (cuatro
 archivos y campos de 10 caracteres), máscara GeoTIFF (es un ráster) y reporte PDF. No se simula su

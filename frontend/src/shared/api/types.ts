@@ -172,6 +172,55 @@ export const PARAMETROS_POR_DEFECTO: ParametrosInferencia = {
   areaMinimaM2: 1.5,
 };
 
+/* ------------------------------------------------------------------ */
+/* Modelos entrenados (catalogo)                                       */
+/* ------------------------------------------------------------------ */
+
+/** yolo: un best.pt de Ultralytics. detectree2: Mask R-CNN de Detectron2. */
+export type MotorModelo = "yolo" | "detectree2";
+
+/**
+ * Un modelo entrenado que se puede elegir al lanzar la deteccion. Se sube desde
+ * la pantalla Modelos con lo que sale de Colab (best.pt o el <exp>_run.zip).
+ */
+export interface Modelo {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  motor: MotorModelo;
+  /** Clases del modelo, en orden de id. */
+  clases: string[];
+  /** Las que se detectan y cuentan; las demas (p. ej. "grupo") se ignoran. */
+  clasesContadas: string[];
+  /** Lado de las teselas con que se entreno. */
+  tamEntradaPx: number | null;
+  /** Resolucion (m/pixel) con que se entreno. */
+  gsdM: number | null;
+  archivoOrigen: string;
+  tamanoBytes: number;
+  /** El que se usa si no se elige otro. Siempre hay uno solo. */
+  predeterminado: boolean;
+  /** Falso si este servidor no lo puede usar (p. ej. detectree2 sin detectron2). */
+  disponible: boolean;
+  motivo: string | null;
+  creadoEn: string;
+}
+
+/** El modelo con que se hizo un trabajo. */
+export interface ModeloResumen {
+  id: string;
+  nombre: string;
+  motor: MotorModelo;
+}
+
+export interface NuevoModelo {
+  archivo: File;
+  nombre: string;
+  descripcion?: string;
+  /** Si se indica y el archivo es de otro motor, el servidor responde 422. */
+  motor?: MotorModelo;
+}
+
 export interface TrabajoInferencia {
   id: string;
   proyectoId: string;
@@ -188,6 +237,8 @@ export interface TrabajoInferencia {
   iniciadoEn: string | null;
   finalizadoEn: string | null;
   copasDetectadas: number | null;
+  /** Null en los trabajos anteriores al catalogo de modelos. */
+  modelo: ModeloResumen | null;
   bitacora: EntradaBitacora[];
 }
 

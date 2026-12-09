@@ -1,9 +1,16 @@
 import { AlertTriangle, Play } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   PARAMETROS_POR_DEFECTO,
+  type Modelo,
   type ParametrosInferencia,
 } from "@/shared/api/types";
+import {
+  ETIQUETA_MOTOR,
+  modeloPredeterminado,
+  useModelos,
+} from "@/entities/modelo";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -27,16 +34,88 @@ function Campo({
   );
 }
 
+function SelectorModelo({
+  modelos,
+  valor,
+  onCambiar,
+}: {
+  modelos: Modelo[];
+  valor: string;
+  onCambiar: (id: string) => void;
+}) {
+  const id = useId();
+  const elegido = modelos.find((m) => m.id === valor) ?? null;
+
+  if (modelos.length === 0) {
+    return (
+      <div className="rounded-md border border-dashed p-3">
+        <p className="text-xs font-medium">Modelo</p>
+        <p className="text-xs text-muted-foreground">
+          No hay ningun modelo registrado.{" "}
+          <Link to="/modelos" className="underline underline-offset-2">
+            Suba uno en Modelos
+          </Link>{" "}
+          (el best.pt o el zip que deja el cuaderno de Colab).
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Modelo</Label>
+      <select
+        id={id}
+        value={valor}
+        onChange={(e) => onCambiar(e.target.value)}
+        className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      >
+        {modelos.map((m) => (
+          <option key={m.id} value={m.id} disabled={!m.disponible}>
+            {m.nombre} · {ETIQUETA_MOTOR[m.motor]}
+            {m.predeterminado ? " (predeterminado)" : ""}
+            {m.disponible ? "" : " — no disponible"}
+          </option>
+        ))}
+      </select>
+      <p className="text-xs text-muted-foreground">
+        {elegido
+          ? `Cuenta: ${elegido.clasesContadas.join(", ") || "todas las clases"}.` +
+            (elegido.tamEntradaPx
+              ? ` Entrenado con mosaicos de ${elegido.tamEntradaPx} px` +
+                (elegido.gsdM ? ` a ${elegido.gsdM} m/pixel.` : ".")
+              : "")
+          : null}{" "}
+        <Link to="/modelos" className="underline underline-offset-2">
+          Administrar modelos
+        </Link>
+      </p>
+      {modelos.some((m) => !m.disponible) ? (
+        <p className="text-xs text-muted-foreground">
+          Los modelos no disponibles no se pueden usar en este servidor:{" "}
+          {modelos.find((m) => !m.disponible)?.motivo}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function ConfiguracionInferencia({
   onEjecutar,
   ejecutando,
   error,
 }: {
-  onEjecutar: (p: ParametrosInferencia) => void;
+  onEjecutar: (p: ParametrosInferencia, modeloId: string | null) => void;
   ejecutando: boolean;
   error: Error | null;
 }) {
   const [p, setP] = useState<ParametrosInferencia>(PARAMETROS_POR_DEFECTO);
+  const modelos = useModelos();
+  const [modeloElegido, setModeloElegido] = useState<string | null>(null);
+  // Mientras no se elija otro, se muestra el predeterminado del servidor.
+  const modeloId =
+    modeloElegido ?? modeloPredeterminado(modelos.data)?.id ?? null;
+  const sinModelo = modelos.isSuccess && modelos.data.length === 0;
 
   function cambiar<C extends keyof ParametrosInferencia>(
     clave: C,
@@ -47,7 +126,7 @@ export function ConfiguracionInferencia({
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
-    onEjecutar(p);
+    onEjecutar(p, modeloId);
   }
 
   return (
@@ -91,14 +170,13 @@ export function ConfiguracionInferencia({
         />
       </div>
 
-      <div className="rounded-md border border-dashed p-3">
-        <p className="text-xs font-medium">Modelo</p>
-        <p className="text-xs text-muted-foreground">
-          Todavia no hay modelo entrenado. Cuando exista, aqui se elegira la
-          arquitectura y el archivo de pesos. Esta pantalla valida el flujo, no
-          el desempeno de ninguna red.
-        </p>
-      </div>
+      {modelos.data ? (
+        <SelectorModelo
+          modelos={modelos.data}
+          valor={modeloId ?? ""}
+          onCambiar={setModeloElegido}
+        />
+      ) : null}
 
       {error ? (
         <Alert variant="destructive">
@@ -107,7 +185,7 @@ export function ConfiguracionInferencia({
         </Alert>
       ) : null}
 
-      <Button type="submit" disabled={ejecutando}>
+      <Button type="submit" disabled={ejecutando || sinModelo}>
         <Play aria-hidden />
         {ejecutando ? "Lanzando…" : "Ejecutar deteccion"}
       </Button>

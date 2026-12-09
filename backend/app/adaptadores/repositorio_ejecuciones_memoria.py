@@ -55,6 +55,11 @@ class RepositorioEjecucionesMemoria:
                 res[e.proyecto_id] = self._copia(e)
             return res
 
+    def activas_con_modelo(self, id_modelo: str) -> int:
+        with self._candado:
+            return sum(1 for e in self._datos.values()
+                       if e.modelo_id == id_modelo and e.estado.activa)
+
     def eliminar_proyecto(self, id_proyecto: str) -> None:
         """Equivale al ON DELETE CASCADE de PostgreSQL."""
         with self._candado:
@@ -77,9 +82,10 @@ class RepositorioEjecucionesMemoria:
             return self._copia(e)
 
     # --- procesador ---
-    def tomar_siguiente(self) -> Ejecucion | None:
+    def tomar_siguiente(self, modelos: set[str] | None = None) -> Ejecucion | None:
         with self._candado:
-            cola = sorted((e for e in self._datos.values() if e.estado == E.EN_COLA),
+            cola = sorted((e for e in self._datos.values() if e.estado == E.EN_COLA
+                           and (modelos is None or e.modelo_id is None or e.modelo_id in modelos)),
                           key=lambda e: e.creado_en)
             if not cola:
                 return None
