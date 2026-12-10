@@ -24,6 +24,8 @@ from app.dominio.modelos import Deteccion
 log = logging.getLogger(__name__)
 
 ARCHIVOS_DETECTREE2 = ("model_api.pth", "config.yaml", "clases.json")
+# Arquitectura con que entrena el cuaderno (los pesos de detectree2 y los de COCO).
+YAML_BASE = "COCO-InstanceSegmentation/mask_rcnn_R_101_FPN_3x.yaml"
 
 
 def leer_clases_json(ruta: Path) -> dict:
@@ -41,7 +43,8 @@ def leer_clases_json(ruta: Path) -> dict:
     return {"nombres": nombres,
             "idx_arbol": int(idx) if isinstance(idx, int) and idx in nombres else None,
             "tam_entrada_px": int(tam) if isinstance(tam, int) and tam > 0 else None,
-            "formato_entrada": str(datos.get("formato_entrada") or "BGR").upper()}
+            "formato_entrada": str(datos.get("formato_entrada") or "BGR").upper(),
+            "yaml_base": str(datos["yaml_base"]) if datos.get("yaml_base") else None}
 
 
 class SegmentadorDetectron2:
@@ -59,6 +62,11 @@ class SegmentadorDetectron2:
 
         cfg = get_cfg()
         cfg.set_new_allowed(True)    # por si el config.yaml trae claves propias de detectree2
+        if meta["yaml_base"]:
+            # Primero la arquitectura del model zoo. Un config.yaml completo (el que exporta el
+            # cuaderno) la pisa entera; uno parcial (el que arma la API) solo cambia lo suyo.
+            from detectron2 import model_zoo
+            cfg.merge_from_file(model_zoo.get_config_file(meta["yaml_base"]))
         cfg.merge_from_file(str(carpeta / "config.yaml"))
         cfg.MODEL.WEIGHTS = str(carpeta / "model_api.pth")
         cfg.MODEL.DEVICE = dispositivo

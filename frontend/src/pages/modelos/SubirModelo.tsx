@@ -7,11 +7,12 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
+import { formatearBytes } from "@/shared/lib/formato";
 
 const AYUDA_MOTOR: Record<MotorModelo, string> = {
   yolo: "Suba el best.pt o el <exp>_run.zip del cuaderno de YOLO (se toma weights/best.pt).",
   detectree2:
-    "Suba el <exp>_run.zip del cuaderno de detectree2: trae model_api.pth, config.yaml y clases.json.",
+    "Suba el <exp>_run.zip del cuaderno de detectree2 tal cual: con model_api.pth, config.yaml y clases.json, o solo con model_best.pth (version anterior del cuaderno). Pesa unos 450 MB: la subida tarda unos minutos.",
 };
 
 /**
@@ -107,10 +108,20 @@ export function SubirModelo({ onSubido }: { onSubido?: (m: Modelo) => void }) {
         </Alert>
       ) : null}
 
-      <Button type="submit" disabled={subir.isPending || !archivo || !nombre.trim()}>
-        <Upload aria-hidden />
-        {subir.isPending ? "Subiendo y cargando el modelo…" : "Subir modelo"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={subir.isPending || !archivo || !nombre.trim()}>
+          <Upload aria-hidden />
+          {subir.isPending ? "Subiendo y cargando el modelo…" : "Subir modelo"}
+        </Button>
+        {subir.isPending && archivo ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            {formatearBytes(archivo.size)}.{" "}
+            {archivo.size > 100 * 1024 * 1024
+              ? "Con un archivo de este tamaño puede tardar varios minutos; no cierre la pagina."
+              : "Tarda unos segundos."}
+          </p>
+        ) : null}
+      </div>
     </form>
   );
 }

@@ -208,6 +208,47 @@ def test_subir_detectree2_sin_detectron2_queda_no_disponible(cliente, tmp_path):
     assert r.status_code == 409
 
 
+def _checkpoint_detectron2(n_clases: int, mascara: bool = True) -> bytes:
+    """Como el model_best.pth de Detectron2: pesos + estado del entrenador (mínimo)."""
+    import torch
+    pesos = {"backbone.bottom_up.stem.conv1.weight": torch.zeros(2, 3, 1, 1),
+             "roi_heads.box_predictor.cls_score.weight": torch.zeros(n_clases + 1, 4)}
+    if mascara:
+        pesos["roi_heads.mask_head.predictor.weight"] = torch.zeros(n_clases, 4, 1, 1)
+    b = io.BytesIO()
+    torch.save({"model": pesos, "trainer": {"iteration": 10}, "iteration": 10}, b)
+    return b.getvalue()
+
+
+@pytest.mark.parametrize("n_clases, nombres", [(1, ["arbol"]), (2, ["arbol", "grupo"])])
+def test_zip_viejo_de_detectree2_con_model_best(cliente, tmp_path, n_clases, nombres):
+    """Versión anterior del cuaderno: el zip trae model_best.pth y no los archivos para la API."""
+    zip_viejo = _zip({"model_best.pth": _checkpoint_detectron2(n_clases),
+                      "eval_final/TODAS/instances_predictions.pth": b"no es el modelo",
+                      "metricas_por_epoca.csv": b"epoca\n1\n"})
+    r = _subir(cliente, zip_viejo, "fold1_1clase_detectree2_e50_s0_run.zip", motor="detectree2")
+    assert r.status_code == 201, r.json()
+    m = r.json()
+    assert m["motor"] == "detectree2" and m["clases"] == nombres and m["tamEntradaPx"] == 1024
+    carpeta = tmp_path / "datos" / "modelos" / m["id"]
+    assert sorted(p.name for p in carpeta.iterdir()) == ["clases.json", "config.yaml",
+                                                         "model_api.pth"]
+    import torch
+    api = torch.load(carpeta / "model_api.pth", weights_only=True)
+    assert list(api) == ["model"]                       # sin el estado del entrenador
+    config = (carpeta / "config.yaml").read_text(encoding="utf-8")
+    assert f"NUM_CLASSES: {n_clases}" in config and "MIN_SIZE_TEST: 1024" in config
+    meta = json.loads((carpeta / "clases.json").read_text(encoding="utf-8"))
+    assert meta["yaml_base"].endswith("mask_rcnn_R_101_FPN_3x.yaml") and meta["idx_arbol"] == 0
+
+
+def test_model_best_que_no_es_mask_rcnn_se_rechaza(cliente, tmp_path):
+    r = _subir(cliente, _zip({"model_best.pth": _checkpoint_detectron2(1, mascara=False)}))
+    assert r.status_code == 422 and "Mask R-CNN" in r.json()["mensaje"]
+    r = _subir(cliente, _zip({"model_best.pth": b"no es un checkpoint"}))
+    assert r.status_code == 422 and "No se pudo leer" in r.json()["mensaje"]
+
+
 @pytest.mark.parametrize("archivo, nombre_archivo, codigo, texto", [
     (_zip({"leeme.txt": b"hola"}), "x_run.zip", 422, "no trae un modelo"),
     (_zip({"weights/last.pt": b"x"}), "x_run.zip", 422, "last.pt"),
