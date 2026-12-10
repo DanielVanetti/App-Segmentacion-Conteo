@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, TriangleAlert } from "lucide-react";
+import { AlertTriangle, Check, ImageUp, TriangleAlert } from "lucide-react";
 import { useParams } from "react-router-dom";
 import type { MetadatosVuelo, ResultadoValidacion } from "@/shared/api/types";
 import { AccionesDePaso } from "@/widgets/layout";
@@ -13,6 +13,8 @@ import {
 } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { useOrtomosaico } from "@/entities/ortomosaico";
+import { SubirOrtomosaico } from "@/features/subir-ortomosaico";
+import { ErrorApi } from "@/shared/api/client";
 import { formatearBytes } from "@/shared/lib/formato";
 
 function Comprobacion({
@@ -70,6 +72,7 @@ function FichaVuelo({ vuelo }: { vuelo: MetadatosVuelo }) {
 export function CargaPage() {
   const { proyectoId = "" } = useParams<{ proyectoId: string }>();
   const { data: ortomosaico, isPending, isError, error } = useOrtomosaico(proyectoId);
+  const sinImagen = isError && error instanceof ErrorApi && error.status === 404;
 
   return (
     <section className="space-y-4">
@@ -78,16 +81,29 @@ export function CargaPage() {
           Carga de la imagen
         </h1>
         <p className="text-sm text-muted-foreground">
-          El insumo del analisis y el resultado de validarlo.
+          El insumo del analisis: se sube aqui y se valida al recibirlo.
         </p>
       </header>
 
       {isPending ? <Skeleton className="h-80 w-full rounded-lg" /> : null}
 
-      {isError ? (
+      {sinImagen ? (
+        <>
+          <Alert>
+            <ImageUp aria-hidden />
+            <AlertTitle>Este proyecto todavia no tiene imagen</AlertTitle>
+            <AlertDescription>
+              Suba el ortomosaico para poder ejecutar la deteccion.
+            </AlertDescription>
+          </Alert>
+          <SubirOrtomosaico proyectoId={proyectoId} reemplaza={false} />
+        </>
+      ) : null}
+
+      {isError && !sinImagen ? (
         <Alert variant="destructive">
           <AlertTriangle aria-hidden />
-          <AlertTitle>Este proyecto no tiene imagen</AlertTitle>
+          <AlertTitle>No se pudo consultar la imagen</AlertTitle>
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -169,6 +185,8 @@ export function CargaPage() {
               </CardContent>
             </Card>
           </div>
+
+          <SubirOrtomosaico proyectoId={proyectoId} reemplaza />
 
           <AccionesDePaso proyectoId={proyectoId} paso="carga" />
         </>
