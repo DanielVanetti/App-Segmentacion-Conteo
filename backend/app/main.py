@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import contenedor as contenedor_mod
-from app.api import (rutas_copas, rutas_ejecuciones, rutas_modelos, rutas_proyectos,
+from app.api import (rutas_area_interes, rutas_copas, rutas_ejecuciones, rutas_modelos, rutas_proyectos,
                      rutas_salud, rutas_trabajos)
 from app.config import Config, cargar_env
 from app.contenedor import Contenedor
@@ -67,6 +67,7 @@ def crear_app(construir: Callable[[Config], Contenedor] = contenedor_mod.constru
     app.include_router(rutas_ejecuciones.router)
     app.include_router(rutas_modelos.router)
     app.include_router(rutas_copas.router)
+    app.include_router(rutas_area_interes.router)
 
     # Todos los errores responden {"mensaje": ..., "detalle": ...} (contrato del frontend),
     # en español y sin trazas técnicas (RNF-11). El detalle técnico va a la bitácora.

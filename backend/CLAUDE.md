@@ -74,6 +74,7 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - El procesador las guarda al completar (`_guardar_copas`); si se cancela o falla, se borran. Las ejecuciones anteriores a la 0004 se importan una vez desde su GeoJSON al pedirlas.
 - `GET /api/proyectos/{id}/copas` (`servicios/servicio_copas.py`): copas de la última ejecución completada sobre el ortomosaico actual, en **EPSG:5367** (contrato `Copa` del front), con `areaM2` medida en el CRS de origen, `diametroM` = 2·√(A/π) y el polígono más grande si la geometría es múltiple. Todas las que superan la confianza del modelo: el filtro lo hace el visor.
 - `GET /api/proyectos/{id}/ortomosaico/fondo`: el ortomosaico reproyectado a EPSG:5367, lado máximo 4096 px, recortado a `extension`, WebP con transparencia (`adaptadores/generador_fondo.py`). Se genera la primera vez que se pide (unos 6 s con `parcela_32.tif`; usa las overviews del TIFF) y queda como `fondo_<id_orto>.webp` junto al ortomosaico. El front lo usa vía `urlFondo` porque `ImageStatic` no dibuja un GeoTIFF.
+- `GET /api/proyectos/{id}/area-interes` (RF-18, `servicios/servicio_area_interes.py`): la huella con imagen del ortomosaico (sin bordes transparentes ni nodata), denominador de la densidad del visor. `adaptadores/huella_valida.py` vectoriza la máscara de validez reducida a 2048 px (usa las overviews; < 1 s). `areaHa` se mide en el CRS de origen; la geometría va en EPSG:5367. Se guarda como `area_interes_<id_orto>.geojson` junto al ortomosaico. En `parcela_32` da 10,59 ha frente a 16,0 ha del rectángulo. Pendiente: que el usuario dibuje o suba su propia área.
 
 ### Catálogo de modelos (YOLO y detectree2; migración 0003)
 - Tabla `modelo` y `ejecucion.modelo_id`. Se elige el modelo al lanzar cada detección (`modeloId`; sin él, el predeterminado) y la ejecución guarda cuál se usó. Retirar = borrado lógico (el historial conserva el nombre); 409 si una ejecución activa lo usa.
@@ -92,7 +93,7 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 2. Confirmar que `parcela_32.tif` es GeoTIFF; si está en EPSG:4326, reproyectar a CRTM05 (EPSG:5367) para medir áreas.
 3. Mejorar el modelo: anotar **300–500 copas o más** de varias zonas; teselas de 640–1024 px con traslape del 15–20%; aumentos para imagen aérea (`flipud=0.5`, `degrees=90`); `epochs=150`, `patience=50`; probar `yolov8s-seg.pt`.
 4. Separar entrenamiento y validación **por zonas geográficas**, no al azar, para no inflar las métricas.
-5. Correcciones de copas como operaciones (DD-07): `POST/PATCH /api/proyectos/{id}/copas…` (RF-19 a RF-22) sobre la tabla `copa`; área de interés (`/area-interes`, para la densidad); GeoPackage y PDF en el servidor. Fondo del visor con COG por rangos (Fase 3 del front).
+5. Correcciones de copas como operaciones (DD-07): `POST/PATCH /api/proyectos/{id}/copas…` (RF-19 a RF-22) sobre la tabla `copa`; área de interés propia (dibujada o subida; hoy es la huella del ortomosaico); GeoPackage y PDF en el servidor. Fondo del visor con COG por rangos (Fase 3 del front).
 6. `/trabajos` (sin proyecto) queda solo para la consola y pruebas rápidas; retirarlo cuando el front use solo `/api`.
 
 ## Reglas para trabajar en este proyecto

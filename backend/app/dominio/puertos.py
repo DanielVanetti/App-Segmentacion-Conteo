@@ -10,8 +10,8 @@ from typing import Callable, Protocol
 
 import numpy as np
 
-from app.dominio.modelos import (Copa, CopaGuardada, Deteccion, Ejecucion, EstadoEjecucion, InfoImagen,
-                                 MetadatosRaster, Modelo, Ortomosaico, Proyecto, Resumen, Trabajo)
+from app.dominio.modelos import (Copa, CopaGuardada, Deteccion, Ejecucion, EstadoEjecucion, Huella,
+                                 InfoImagen, MetadatosRaster, Modelo, Ortomosaico, Proyecto, Resumen, Trabajo)
 
 
 class LectorImagen(Protocol):
@@ -121,6 +121,13 @@ class RepositorioProyectos(Protocol):
 class InspectorRaster(Protocol):
     def __call__(self, ruta: Path) -> MetadatosRaster:
         """Lee los metadatos sin leer los píxeles. Lanza ImagenInvalida si no se puede abrir."""
+        ...
+
+
+class CalculadorHuella(Protocol):
+    def __call__(self, ruta: Path) -> Huella:
+        """Contorno de los píxeles con imagen. Lanza ImagenInvalida si el archivo no tiene
+        sistema de referencia o no tiene ningún píxel válido."""
         ...
 
 

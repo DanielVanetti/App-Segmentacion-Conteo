@@ -106,6 +106,15 @@ class Extension:
 
 
 @dataclass(frozen=True)
+class Huella:
+    """Parte del ortomosaico con imagen (sin los bordes transparentes o sin datos).
+    Es el área de interés del proyecto: el denominador de la densidad (RF-18)."""
+    geometria: BaseGeometry      # en el CRS del ortomosaico (DD-04)
+    crs: str
+    area_m2: float
+
+
+@dataclass(frozen=True)
 class MetadatosRaster:
     """Lo que se lee del archivo al cargarlo, sin leer los píxeles."""
     ancho: int

@@ -16,6 +16,7 @@ from app.adaptadores.catalogo_segmentadores import (CatalogoSegmentadoresMemoria
 from app.adaptadores.ejecutor_local import EjecutorLocal
 from app.adaptadores.exportador_geojson import ExportadorGeoJSON
 from app.adaptadores.generador_fondo import generar_fondo
+from app.adaptadores.huella_valida import calcular_huella
 from app.adaptadores.generador_mascara import GeneradorMascara
 from app.adaptadores.generador_vista import GeneradorVistaPrevia
 from app.adaptadores.lectores.fabrica import EXTENSIONES, abrir_lector
@@ -33,6 +34,7 @@ from app.dominio.modelos import Modelo, MotorModelo
 from app.dominio.puertos import (GeneradorImagen, RepositorioCopas, RepositorioEjecuciones,
                                  RepositorioModelos, RepositorioProyectos, Segmentador)
 from app.servicios.procesador import AjustesProcesador, Procesador
+from app.servicios.servicio_area_interes import ServicioAreaInteres
 from app.servicios.servicio_copas import ServicioCopas
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
 from app.servicios.servicio_modelos import ServicioModelos
@@ -51,6 +53,7 @@ class Contenedor:
     ejecuciones: ServicioEjecuciones
     modelos: ServicioModelos
     copas: ServicioCopas
+    area_interes: ServicioAreaInteres
     persistencia: str = "memoria"     # "postgis" o "memoria"
     procesador: Procesador | None = None   # solo si corre integrado en la API
     _al_cerrar: list[Callable[[], None]] = field(default_factory=list)
@@ -206,6 +209,8 @@ def construir(config: Config, segmentador: Segmentador | None = None,
     )
     copas = ServicioCopas(repos.copas, repos.ejecuciones, repos.proyectos, archivos,
                           reproyectar=reproyectar)
+    area_interes = ServicioAreaInteres(repos.proyectos, archivos,
+                                       calcular_huella=calcular_huella, reproyectar=reproyectar)
     ejecuciones = ServicioEjecuciones(repos.ejecuciones, repos.proyectos, archivos,
                                       tesela_modelo=config.tesela,
                                       confianza_modelo=config.confianza_min,
@@ -228,5 +233,6 @@ def construir(config: Config, segmentador: Segmentador | None = None,
 
     return Contenedor(config=config, servicio=servicio, proyectos=proyectos,
                       ejecuciones=ejecuciones, modelos=modelos, copas=copas,
+                      area_interes=area_interes,
                       persistencia=repos.persistencia,
                       procesador=procesador, _al_cerrar=al_cerrar)
