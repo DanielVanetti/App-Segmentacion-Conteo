@@ -215,7 +215,12 @@ mock pasó a tener estado, y con él una función de reinicio para que no se fil
 
 ---
 
-## Fase 6 — Corrección manual, parte uno ← **siguiente**
+## Fase 6 — Corrección manual, parte uno — **COMPLETADA (10 de diciembre de 2026)**
+
+> **Resultado.** Hecha junto con la Fase 7, contra el back end real. Barra de herramientas sobre
+> el mapa (`features/corregir-copas`), interacciones `Draw`/`Modify` en `widgets/mapa/CapaEdicion`
+> y deshacer con Ctrl+Z (50 pasos). Descartar es borrado lógico y se restaura con "Mostrar
+> descartadas". Sin `Snap` por ahora. Los criterios 1 a 4 se cumplen; probado en el navegador.
 
 > **Pendiente, y se saltó.** Las pantallas de procesamiento y exportación de la Fase 8 se
 > construyeron antes que esta fase, a pedido, para tener el flujo completo recorrible. La
@@ -244,7 +249,12 @@ mock pasó a tener estado, y con él una función de reinicio para que no se fil
 
 ---
 
-## Fase 7 — Corrección manual, parte dos
+## Fase 7 — Corrección manual, parte dos — **COMPLETADA (10 de diciembre de 2026)**
+
+> **Cambio de diseño.** El corte y la unión los hace el **servidor con Shapely**
+> (`shapely.ops.split`, `unary_union`), no el cliente: la geometría resultante siempre es válida y
+> el área se mide en el CRS del ortomosaico. El cliente solo envía la línea de corte o los ids. La
+> API simulada usa una aproximación (semiplano y envolvente convexa) para las pruebas.
 
 **Cubre.** RF-21.
 

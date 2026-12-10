@@ -36,6 +36,7 @@ from app.dominio.puertos import (GeneradorImagen, RepositorioCopas, RepositorioE
 from app.servicios.procesador import AjustesProcesador, Procesador
 from app.servicios.servicio_area_interes import ServicioAreaInteres
 from app.servicios.servicio_copas import ServicioCopas
+from app.servicios.servicio_correcciones import ServicioCorrecciones
 from app.servicios.servicio_ejecuciones import ServicioEjecuciones
 from app.servicios.servicio_modelos import ServicioModelos
 from app.servicios.servicio_proyectos import ServicioProyectos
@@ -54,6 +55,7 @@ class Contenedor:
     modelos: ServicioModelos
     copas: ServicioCopas
     area_interes: ServicioAreaInteres
+    correcciones: ServicioCorrecciones
     persistencia: str = "memoria"     # "postgis" o "memoria"
     procesador: Procesador | None = None   # solo si corre integrado en la API
     _al_cerrar: list[Callable[[], None]] = field(default_factory=list)
@@ -209,6 +211,7 @@ def construir(config: Config, segmentador: Segmentador | None = None,
     )
     copas = ServicioCopas(repos.copas, repos.ejecuciones, repos.proyectos, archivos,
                           reproyectar=reproyectar)
+    correcciones = ServicioCorrecciones(repos.copas, repos.proyectos, copas)
     area_interes = ServicioAreaInteres(repos.proyectos, archivos,
                                        calcular_huella=calcular_huella, reproyectar=reproyectar)
     ejecuciones = ServicioEjecuciones(repos.ejecuciones, repos.proyectos, archivos,
@@ -233,6 +236,6 @@ def construir(config: Config, segmentador: Segmentador | None = None,
 
     return Contenedor(config=config, servicio=servicio, proyectos=proyectos,
                       ejecuciones=ejecuciones, modelos=modelos, copas=copas,
-                      area_interes=area_interes,
+                      area_interes=area_interes, correcciones=correcciones,
                       persistencia=repos.persistencia,
                       procesador=procesador, _al_cerrar=al_cerrar)

@@ -49,6 +49,14 @@ class OrtomosaicoNoEncontrado(ErrorDominio):
     """El proyecto todavía no tiene un ortomosaico cargado (HTTP 404)."""
 
 
+class CopaNoEncontrada(ErrorDominio):
+    """La copa no existe en el proyecto."""
+
+
+class OperacionNoEncontrada(ErrorDominio):
+    """La corrección no existe o ya se deshizo."""
+
+
 class Conflicto(ErrorDominio):
     """La operación choca con el estado actual: sin ortomosaico, ejecución en curso... (409)."""
 

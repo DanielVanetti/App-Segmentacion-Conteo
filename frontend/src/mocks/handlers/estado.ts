@@ -8,6 +8,7 @@ import { HttpResponse } from "msw";
 import type { Proyecto, RespuestaError } from "@/shared/api/types";
 import { COPAS, PROYECTO_CON_DATOS } from "../fixtures";
 import { reiniciarModelos } from "../modelos";
+import { reiniciarCopas } from "../copas";
 import { reiniciarOrtomosaicos } from "../ortomosaicos";
 import { reiniciarTrabajos } from "../trabajos";
 
@@ -87,6 +88,7 @@ export function reiniciarDatosSimulados(): void {
   reiniciarTrabajos();
   reiniciarModelos();
   reiniciarOrtomosaicos();
+  reiniciarCopas();
 }
 
 export function noEncontrado(mensaje: string) {

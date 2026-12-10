@@ -17,6 +17,8 @@ export interface PropsCapaCopas {
   copas: Copa[];
   seleccionadaId: string | null;
   onSeleccionar: (copaId: string | null) => void;
+  /** Otras copas destacadas como seleccionadas (p. ej. las marcadas para unir). */
+  resaltadas?: string[];
 }
 
 const formato = new GeoJSON({
@@ -52,6 +54,7 @@ export function CapaCopas({
   copas,
   seleccionadaId,
   onSeleccionar,
+  resaltadas,
 }: PropsCapaCopas) {
   const mapa = useMapa();
 
@@ -59,6 +62,7 @@ export function CapaCopas({
   // que leer la seleccion actual. Con una referencia nunca queda obsoleta y la
   // capa no se reconstruye en cada clic.
   const refSeleccion = useRef(seleccionadaId);
+  const refResaltadas = useRef<ReadonlySet<string>>(new Set(resaltadas));
   const refSeleccionar = useRef(onSeleccionar);
 
   // Las referencias se actualizan en un efecto, nunca durante el render. Este
@@ -66,7 +70,8 @@ export function CapaCopas({
   useEffect(() => {
     refSeleccion.current = seleccionadaId;
     refSeleccionar.current = onSeleccionar;
-  }, [seleccionadaId, onSeleccionar]);
+    refResaltadas.current = new Set(resaltadas);
+  }, [seleccionadaId, onSeleccionar, resaltadas]);
 
   useEffect(() => {
     if (!mapa) return;
@@ -86,7 +91,10 @@ export function CapaCopas({
       source: fuente,
       style: (rasgo) => {
         const copa = rasgo.get("copa") as Copa;
-        return estiloDeCopa(copa, copa.id === refSeleccion.current);
+        return estiloDeCopa(
+          copa,
+          copa.id === refSeleccion.current || refResaltadas.current.has(copa.id),
+        );
       },
       zIndex: 10, // Siempre encima de la imagen de fondo.
     });
@@ -131,7 +139,7 @@ export function CapaCopas({
     mapa.getLayers().forEach((capa) => {
       if (capa instanceof VectorLayer) capa.changed();
     });
-  }, [mapa, seleccionadaId]);
+  }, [mapa, seleccionadaId, resaltadas]);
 
   return null;
 }

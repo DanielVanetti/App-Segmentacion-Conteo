@@ -9,9 +9,11 @@ import { request, requestConCuerpo } from "./client";
 import type {
   AreaInteres,
   Copa,
+  CopasDeshechas,
   Modelo,
   NuevoModelo,
   NuevoProyecto,
+  OperacionCopas,
   Ortomosaico,
   ParametrosInferencia,
   Proyecto,
@@ -161,58 +163,78 @@ export function obtenerAreaInteres(proyectoId: string): Promise<AreaInteres> {
 /** RF-20. La copa nace con origen "manual". */
 export function crearCopa(
   proyectoId: string,
-  copa: Pick<Copa, "geometria">,
-): Promise<Copa> {
-  return requestConCuerpo<Copa>("POST", `/proyectos/${proyectoId}/copas`, copa);
+  geometria: GeoJSON.Polygon,
+): Promise<OperacionCopas> {
+  return requestConCuerpo<OperacionCopas>(
+    "POST",
+    `/proyectos/${proyectoId}/copas`,
+    { geometria },
+  );
 }
 
-/** RF-21, RF-22. Modificar la geometria cambia el origen a "corregido". */
-export function actualizarCopa(
+/** RF-19. Borrado logico: marca la copa, no la destruye. Se revierte igual. */
+export function marcarCopaEliminada(
   proyectoId: string,
   copaId: string,
-  cambios: Partial<Pick<Copa, "geometria" | "eliminada">>,
+  eliminada: boolean,
 ): Promise<Copa> {
   return requestConCuerpo<Copa>(
     "PATCH",
     `/proyectos/${proyectoId}/copas/${copaId}`,
-    cambios,
+    { eliminada },
   );
 }
 
-/** RF-19. Borrado logico: marca la copa, no la destruye. */
-export function eliminarCopa(
+/** RF-22. Nuevo contorno: una copa automatica pasa a origen "corregido". */
+export function editarContornoCopa(
   proyectoId: string,
   copaId: string,
-): Promise<Copa> {
-  return actualizarCopa(proyectoId, copaId, { eliminada: true });
+  geometria: GeoJSON.Polygon,
+): Promise<OperacionCopas> {
+  return requestConCuerpo<OperacionCopas>(
+    "PUT",
+    `/proyectos/${proyectoId}/copas/${copaId}/geometria`,
+    { geometria },
+  );
 }
 
 /**
- * RF-21. La geometria de las dos mitades se calcula en el cliente; el back end
- * solo persiste el reemplazo de forma atomica.
+ * RF-21. El corte lo hace el servidor (Shapely): la linea debe atravesar la
+ * copa de lado a lado o se rechaza con 422 sin cambiar nada.
  */
 export function dividirCopa(
   proyectoId: string,
   copaId: string,
-  mitades: [GeoJSON.Polygon, GeoJSON.Polygon],
-): Promise<[Copa, Copa]> {
-  return requestConCuerpo<[Copa, Copa]>(
+  linea: GeoJSON.LineString,
+): Promise<OperacionCopas> {
+  return requestConCuerpo<OperacionCopas>(
     "POST",
     `/proyectos/${proyectoId}/copas/${copaId}/division`,
-    { mitades },
+    { linea },
   );
 }
 
-/** RF-21. Fusiona dos copas fragmentadas en una sola. */
+/** RF-21. Si las copas no se tocan queda la envolvente convexa del conjunto. */
 export function unirCopas(
   proyectoId: string,
-  copaIds: [string, string],
-  geometria: GeoJSON.Polygon,
-): Promise<Copa> {
-  return requestConCuerpo<Copa>(
+  copaIds: string[],
+): Promise<OperacionCopas> {
+  return requestConCuerpo<OperacionCopas>(
     "POST",
     `/proyectos/${proyectoId}/copas/union`,
-    { copaIds, geometria },
+    { copaIds },
+  );
+}
+
+/** Revierte agregar, editar, dividir o unir. */
+export function deshacerOperacionCopas(
+  proyectoId: string,
+  operacionId: string,
+): Promise<CopasDeshechas> {
+  return requestConCuerpo<CopasDeshechas>(
+    "POST",
+    `/proyectos/${proyectoId}/copas/operaciones/${operacionId}/deshacer`,
+    {},
   );
 }
 

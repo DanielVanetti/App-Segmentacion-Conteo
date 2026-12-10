@@ -39,6 +39,22 @@ export interface Copa {
   eliminada: boolean;
 }
 
+/**
+ * Resultado de agregar, editar, dividir o unir copas (RF-20 a RF-22, DD-07).
+ * Esas correcciones no cambian una copa: la reemplazan. `operacionId` sirve
+ * para deshacerla; la copa original queda guardada en el servidor.
+ */
+export interface OperacionCopas {
+  operacionId: string;
+  creadas: Copa[];
+  reemplazadas: string[];
+}
+
+export interface CopasDeshechas {
+  borradas: string[];
+  restauradas: string[];
+}
+
 /** Area de interes del levantamiento. Denominador de la densidad de RF-18. */
 export interface AreaInteres {
   id: string;

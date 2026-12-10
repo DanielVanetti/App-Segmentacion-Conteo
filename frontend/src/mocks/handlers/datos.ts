@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
-import type { AreaInteres, Copa, Ortomosaico, RespuestaError } from "@/shared/api/types";
-import { AREA_DE_INTERES, COPAS, ORTOMOSAICO, PROYECTO_CON_DATOS } from "../fixtures";
+import type { AreaInteres, Ortomosaico, RespuestaError } from "@/shared/api/types";
+import { AREA_DE_INTERES, ORTOMOSAICO, PROYECTO_CON_DATOS } from "../fixtures";
 import { ortomosaicoSubido, registrarOrtomosaico } from "../ortomosaicos";
 import { BASE, PROYECTOS, noEncontrado } from "./estado";
 
@@ -37,13 +37,6 @@ export const handlersDatos = [
     proyecto.ortomosaicoId = ortomosaico.id;
     return HttpResponse.json<Ortomosaico>(ortomosaico, { status: 201 });
   }),
-
-  /* Copas — RF-13. Solo el proyecto con deteccion ejecutada tiene copas. */
-  http.get(`${BASE}/proyectos/:proyectoId/copas`, ({ params }) =>
-    HttpResponse.json<Copa[]>(
-      params.proyectoId === PROYECTO_CON_DATOS ? COPAS : [],
-    ),
-  ),
 
   /* Area de interes — denominador de la densidad de RF-18. */
   http.get(`${BASE}/proyectos/:proyectoId/area-interes`, ({ params }) =>

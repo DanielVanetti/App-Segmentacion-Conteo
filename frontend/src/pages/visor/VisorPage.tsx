@@ -1,7 +1,7 @@
 import { AlertTriangle, ImageOff } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { CapaCopas } from "@/widgets/mapa";
+import { CapaCopas, CapaEdicion, type ModoEdicion } from "@/widgets/mapa";
 import { MapaBase } from "@/widgets/mapa";
 import { AccionesDePaso } from "@/widgets/layout";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -17,6 +17,12 @@ import { useCopas } from "@/entities/copa";
 import { useOrtomosaico } from "@/entities/ortomosaico";
 import { useFiltrosStore } from "@/entities/copa";
 import { DATOS_SIMULADOS } from "@/shared/lib/entorno";
+import {
+  BarraCorreccion,
+  useCorreccionStore,
+  useCorregirCopas,
+  type Resultado,
+} from "@/features/corregir-copas";
 
 function Simbologia({ presentes }: { presentes: Set<string> }) {
   return (
@@ -60,11 +66,57 @@ export function VisorPage() {
     [copas, filtros, areaHa],
   );
 
-  const seleccionada = visibles.find((c) => c.id === seleccionadaId) ?? null;
+  // --- Correcciones (RF-19 a RF-22) ---------------------------------------
+  const correccion = useCorregirCopas(proyectoId);
+  const usarProyecto = useCorreccionStore((e) => e.usarProyecto);
+  const herramienta = useCorreccionStore((e) => e.herramienta);
+  const fijarHerramienta = useCorreccionStore((e) => e.fijarHerramienta);
+  const mostrarDescartadas = useCorreccionStore((e) => e.mostrarDescartadas);
+  const paraUnir = useCorreccionStore((e) => e.paraUnir);
+  const alternarParaUnir = useCorreccionStore((e) => e.alternarParaUnir);
+  const contornoPendiente = useCorreccionStore((e) => e.contornoPendiente);
+  const fijarContorno = useCorreccionStore((e) => e.fijarContorno);
+
+  useEffect(() => usarProyecto(proyectoId), [proyectoId, usarProyecto]);
+
+  // Las descartadas se pueden mostrar para restaurarlas; nunca cuentan.
+  const enMapa = useMemo(
+    () => (mostrarDescartadas ? [...visibles, ...copas.filter((c) => c.eliminada)] : visibles),
+    [mostrarDescartadas, visibles, copas],
+  );
+  const seleccionada = copas.find((c) => c.id === seleccionadaId) ?? null;
+
+  const alSeleccionar = useCallback(
+    (copaId: string | null) => {
+      if (herramienta === "unir") {
+        if (copaId) alternarParaUnir(copaId);
+        return;
+      }
+      // Mientras se dibuja o se edita, un clic es un vertice, no una seleccion.
+      if (herramienta === "seleccionar") setSeleccionadaId(copaId);
+    },
+    [herramienta, alternarParaUnir],
+  );
+
+  /** Tras una correccion se selecciona la copa nueva; agregar sigue activo. */
+  const terminar = (r: Resultado | null, volver = true) => {
+    if (!r) return; // fallo: el error se muestra y la herramienta sigue activa
+    if (r.creadas[0]) setSeleccionadaId(r.creadas[0].id);
+    if (volver) fijarHerramienta("seleccionar");
+  };
+
+  const modo: ModoEdicion =
+    herramienta === "agregar"
+      ? "poligono"
+      : herramienta === "dividir" && seleccionada
+        ? "linea"
+        : herramienta === "editar" && seleccionada
+          ? "contorno"
+          : "ninguno";
 
   const estados = useMemo(
-    () => new Set(visibles.map((copa) => estadoDeCopa(copa))),
-    [visibles],
+    () => new Set(enMapa.map((copa) => estadoDeCopa(copa))),
+    [enMapa],
   );
 
   const urlImagen = ortomosaico.data?.urlFondo ?? ortomosaico.data?.urlCog ?? "";
@@ -80,7 +132,8 @@ export function VisorPage() {
             Visor de resultados
           </h1>
           <p className="text-sm text-muted-foreground">
-            Haga clic sobre una copa para ver su segmentacion y sus atributos.
+            Haga clic sobre una copa para ver su segmentacion y sus atributos,
+            o corrijala con las herramientas de arriba del mapa.
           </p>
         </div>
         <Badge variant="outline">EPSG:5367</Badge>
@@ -102,6 +155,17 @@ export function VisorPage() {
 
           <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
             <div className="space-y-3">
+              <BarraCorreccion
+                correccion={correccion}
+                seleccionada={seleccionada}
+                onGuardarContorno={async () => {
+                  if (seleccionada && contornoPendiente) {
+                    terminar(await correccion.editar(seleccionada.id, contornoPendiente));
+                  }
+                }}
+                onUnir={async () => terminar(await correccion.unir(paraUnir))}
+                onCancelar={() => fijarHerramienta("seleccionar")}
+              />
               <MapaBase
                 urlImagen={urlImagen}
                 extension={[
@@ -113,9 +177,19 @@ export function VisorPage() {
                 className="h-[560px] w-full"
               >
                 <CapaCopas
-                  copas={visibles}
-                  seleccionadaId={seleccionadaId}
-                  onSeleccionar={setSeleccionadaId}
+                  copas={enMapa}
+                  seleccionadaId={herramienta === "unir" ? null : seleccionadaId}
+                  onSeleccionar={alSeleccionar}
+                  resaltadas={herramienta === "unir" ? paraUnir : undefined}
+                />
+                <CapaEdicion
+                  modo={modo}
+                  contorno={seleccionada?.geometria ?? null}
+                  onPoligono={async (g) => terminar(await correccion.agregar(g), false)}
+                  onLinea={async (linea) => {
+                    if (seleccionada) terminar(await correccion.dividir(seleccionada.id, linea));
+                  }}
+                  onContorno={fijarContorno}
                 />
               </MapaBase>
 

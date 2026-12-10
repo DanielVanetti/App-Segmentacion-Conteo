@@ -268,3 +268,9 @@ class CopaGuardada:
     area_m2: float | None        # None si el CRS no está en metros
     origen: OrigenCopa = OrigenCopa.AUTOMATICO
     eliminada: bool = False      # borrado lógico
+    # Correcciones (DD-07): editar, dividir y unir no cambian una copa, la reemplazan. La
+    # copa vieja queda guardada con `reemplazada_por` = la operación que la sustituyó (así se
+    # conserva lo que dio el modelo, para medir su error) y las nuevas llevan esa operación
+    # en `operacion_id`. Deshacer una operación borra las nuevas y devuelve las viejas.
+    operacion_id: str | None = None
+    reemplazada_por: str | None = None

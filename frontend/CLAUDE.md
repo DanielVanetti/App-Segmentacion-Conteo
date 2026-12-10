@@ -115,6 +115,7 @@ src/
   features/           Acciones de la persona usuaria
     crear-proyecto/   DialogoNuevoProyecto, useCrearProyecto
     subir-ortomosaico/ SubirOrtomosaico, useSubirOrtomosaico (RF-02; refresca copas y trabajos)
+    corregir-copas/   BarraCorreccion, useCorregirCopas, correccionStore (RF-19 a RF-22; herramienta e historial)
     exportar-copas/   formatos.ts (puro) y descargar.ts (toca el DOM, aparte a propósito)
     dibujar-copa/     useDibujo: Draw / Modify / Snap (Fase 6, aún no existe)
     dividir-copa/     useDivision: corte de polígono por línea (Fase 7, aún no existe)

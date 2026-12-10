@@ -283,7 +283,31 @@ class RepositorioCopas(Protocol):
         ...
 
     def listar(self, id_ejecucion: str) -> list[CopaGuardada]:
-        """En el orden de `numero`, incluidas las de borrado lógico."""
+        """En el orden de `numero`, incluidas las de borrado lógico y sin las reemplazadas
+        por una corrección."""
         ...
 
     def borrar_ejecucion(self, id_ejecucion: str) -> None: ...
+
+    def obtener(self, id_copa: str) -> CopaGuardada | None:
+        """También las reemplazadas (con `reemplazada_por`)."""
+        ...
+
+    def marcar_eliminada(self, id_copa: str, eliminada: bool) -> None: ...
+
+    def siguiente_numero(self, id_ejecucion: str) -> int:
+        """Mayor `numero` de la ejecución + 1, contando las reemplazadas."""
+        ...
+
+    def aplicar_operacion(self, id_operacion: str, reemplazar: list[str],
+                          nuevas: list[CopaGuardada]) -> None:
+        """En una sola transacción: marca `reemplazar` como reemplazadas por la operación y
+        guarda `nuevas`. Conflicto si alguna ya estaba reemplazada."""
+        ...
+
+    def deshacer_operacion(self, id_operacion: str, id_ejecucion: str
+                           ) -> tuple[list[str], list[str]]:
+        """Solo dentro de esa ejecución. Borra las copas creadas por la operación y devuelve las que reemplazó.
+        Retorna (borradas, restauradas). Conflicto si una copa creada ya fue reemplazada
+        por otra operación posterior (hay que deshacer esa primero)."""
+        ...

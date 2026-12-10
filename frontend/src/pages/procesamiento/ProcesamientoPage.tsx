@@ -1,3 +1,4 @@
+import { PencilLine } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { AccionesDePaso } from "@/widgets/layout";
@@ -8,7 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { useCopas } from "@/entities/copa";
 import {
   useCancelarTrabajo,
   useIniciarInferencia,
@@ -27,6 +30,12 @@ export function ProcesamientoPage() {
 
   const ultimo = trabajos.data?.[0] ?? null;
   const mostrarConfiguracion = !ultimo || forzarConfiguracion;
+
+  // Las correcciones pertenecen a la deteccion actual: una nueva las deja atras.
+  const copas = useCopas(proyectoId);
+  const corregidas = (copas.data ?? []).filter(
+    (c) => c.eliminada || c.origen !== "automatico",
+  ).length;
 
   return (
     <section className="space-y-4">
@@ -55,6 +64,20 @@ export function ProcesamientoPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {mostrarConfiguracion && corregidas > 0 ? (
+              <Alert className="mb-4">
+                <PencilLine aria-hidden />
+                <AlertTitle>
+                  La deteccion actual tiene {corregidas}{" "}
+                  {corregidas === 1 ? "copa corregida" : "copas corregidas"} a mano
+                </AlertTitle>
+                <AlertDescription>
+                  Una deteccion nueva reemplaza los resultados del visor y esas
+                  correcciones dejan de mostrarse (quedan guardadas con la deteccion
+                  anterior). Exporte primero si las necesita.
+                </AlertDescription>
+              </Alert>
+            ) : null}
             {mostrarConfiguracion ? (
               <ConfiguracionInferencia
                 ejecutando={iniciar.isPending}

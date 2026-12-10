@@ -34,6 +34,8 @@ CODIGOS_HTTP = {
     errores.EjecucionNoEncontrada: 404,
     errores.ResultadoNoDisponible: 404,
     errores.ModeloNoEncontrado: 404,
+    errores.CopaNoEncontrada: 404,
+    errores.OperacionNoEncontrada: 404,
     errores.ModeloNoDisponible: 409,
     errores.PaqueteModeloInvalido: 422,
     errores.Conflicto: 409,

@@ -129,5 +129,9 @@ copa = Table(
     Column("origen", String(16), nullable=False, server_default="automatico"),
     Column("eliminada", Boolean, nullable=False, server_default="false"),
     Column("creado_en", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("operacion_id", String(36)),      # la corrección que la creó (0005)
+    Column("reemplazada_por", String(36)),   # la corrección que la sustituyó (0005)
     Index("ix_copa_ejecucion", "ejecucion_id", "numero"),
+    Index("ix_copa_operacion", "operacion_id"),
+    Index("ix_copa_reemplazada_por", "reemplazada_por"),
 )

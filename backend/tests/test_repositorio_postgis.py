@@ -250,3 +250,40 @@ def test_copas_en_el_crs_de_origen(repo, repo_ej):
     rc.guardar(copas)
     repo.eliminar("pa")                     # al borrar el proyecto se van sus copas
     assert rc.listar("e1") == []
+
+
+def test_operaciones_de_correccion(repo, repo_ej):
+    from shapely.geometry import box
+
+    from app.adaptadores.bd.repositorio_copas_postgis import RepositorioCopasPostgis
+    from app.dominio import errores
+    from app.dominio.modelos import CopaGuardada, OrigenCopa
+
+    rc = RepositorioCopasPostgis(repo._motor)
+    repo_ej.crear(_ej("e1"))
+
+    def copa(id_, n, origen=OrigenCopa.AUTOMATICO):
+        return CopaGuardada(id=id_, proyecto_id="pa", ejecucion_id="e1", numero=n,
+                            geometria=box(n, 0, n + 1, 1), crs="EPSG:32616", clase="arbol",
+                            confianza=0.9, area_m2=1.0, origen=origen)
+
+    rc.guardar([copa("a", 1), copa("b", 2)])
+    assert rc.siguiente_numero("e1") == 3
+    rc.marcar_eliminada("a", True)
+    assert rc.obtener("a").eliminada
+
+    rc.aplicar_operacion("op1", ["a", "b"], [copa("u", 3, OrigenCopa.CORREGIDO)])
+    assert [c.id for c in rc.listar("e1")] == ["u"]
+    assert rc.obtener("a").reemplazada_por == "op1" and rc.obtener("u").operacion_id == "op1"
+    with pytest.raises(errores.Conflicto):          # ya reemplazada
+        rc.aplicar_operacion("op2", ["a"], [])
+
+    rc.aplicar_operacion("op2", ["u"], [copa("v", 4, OrigenCopa.CORREGIDO)])
+    with pytest.raises(errores.Conflicto):          # hay que deshacer op2 primero
+        rc.deshacer_operacion("op1", "e1")
+    assert rc.deshacer_operacion("op2", "e1") == (["v"], ["u"])
+    assert rc.deshacer_operacion("op1", "otra-ejecucion") == ([], [])
+    borradas, restauradas = rc.deshacer_operacion("op1", "e1")
+    assert borradas == ["u"] and sorted(restauradas) == ["a", "b"]
+    assert sorted(c.id for c in rc.listar("e1")) == ["a", "b"]
+    assert rc.siguiente_numero("e1") == 3
