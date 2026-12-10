@@ -82,7 +82,10 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - `SegmentadorDetectron2` (`adaptadores/segmentador_detectron2.py`): importa detectron2 al construirse; máscara → polígono con `cv2.findContours` (`segmentacion_comun.mascara_a_poligono`); filtra por `CLASES` o, si no coincide, por `idx_arbol` de `clases.json`.
 - **detectron2 no se instala en Windows**: ahí los modelos de detectree2 quedan "no disponibles" (se registran igual) y lanzar con ellos da 409. Para usarlos: `docker compose --profile detectree2 up -d --build` (API en 127.0.0.1:8001, `Dockerfile.detectree2`, `requirements-detectree2.txt`). Cada procesador solo toma de la cola las ejecuciones de modelos que puede cargar.
 - Sin modelos registrados, `RUTA_MODELO` (`modelos/best.pt`) se registra solo como predeterminado. `/trabajos` y `procesar.py` usan el predeterminado; `procesar.py --modelo` acepta `.pt`, zip o carpeta.
-- Pendiente: probar detectree2 de punta a punta en Docker con un `model_api.pth` real del equipo.
+- Probado de punta a punta en Docker (10-dic): `fold1_1clase_detectree2_e50_s0` en `parcela_32` dio 163 copas con confianza ≥ 0,5 (210 guardadas) en 17 min en CPU, unos 10 s por mosaico (YOLO26n: ~1,5 min). Para usarlo desde el front, este debe apuntar a la API de Docker (`VITE_PROXY_API=http://127.0.0.1:8001`): la de Windows marca esos modelos «no disponibles» y no deja lanzarlos.
+- Zips de la versión anterior del cuaderno (solo `model_best.pth`): `paquete_modelo.convertir_checkpoint` arma `model_api.pth`, `config.yaml` (solo lo que cambia el cuaderno) y `clases.json` con `yaml_base`; el segmentador combina primero esa arquitectura del model zoo.
+- Rutas en la base: ortomosaicos y modelos se guardan **relativos a `DIR_DATOS`** (`ArchivosProyecto.para_guardar` / `resolver`). Las rutas absolutas viejas de Windows se resuelven tomando lo que sigue a `proyectos/`. Sin esto la API de Docker no encuentra los ortomosaicos subidos desde Windows.
+- `backend/.dockerignore` deja fuera `datos/`, `modelos/` y `.venv/` (varios GB): se montan como volúmenes.
 
 ## Próximos pasos (en orden)
 1. Obtener `best.pt` y probar la API de punta a punta con `parcela_32.tif`.

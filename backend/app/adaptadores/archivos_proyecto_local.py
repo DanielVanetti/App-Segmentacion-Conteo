@@ -14,7 +14,7 @@ así un archivo malo no borra el ortomosaico anterior.
 import os
 import shutil
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from app.adaptadores.almacenamiento_local import copiar_por_partes
 from app.dominio.puertos import ArchivoSubido
@@ -22,6 +22,7 @@ from app.dominio.puertos import ArchivoSubido
 
 class ArchivosProyectoLocal:
     def __init__(self, dir_datos: Path):
+        self._datos = Path(dir_datos)
         self._proyectos = Path(dir_datos) / "proyectos"
         self._temporales = Path(dir_datos) / "temporales"
         self._proyectos.mkdir(parents=True, exist_ok=True)
@@ -48,6 +49,29 @@ class ArchivosProyectoLocal:
 
     def descartar(self, temporal: Path) -> None:
         Path(temporal).unlink(missing_ok=True)
+
+    def para_guardar(self, ruta: Path) -> str:
+        try:
+            return Path(ruta).resolve().relative_to(self._datos.resolve()).as_posix()
+        except ValueError:
+            return str(ruta)
+
+    def resolver(self, ruta_guardada: str) -> Path:
+        texto = str(ruta_guardada)
+        # Una ruta de Windows leída en Linux no se reconoce como absoluta ni se parte por «\».
+        partes = (PureWindowsPath(texto) if "\\" in texto or texto[1:3] == ":\\"
+                  else PurePosixPath(texto)).parts
+        ruta = Path(texto)
+        if not PureWindowsPath(texto).is_absolute() and not PurePosixPath(texto).is_absolute():
+            return self._datos.joinpath(*partes)
+        if ruta.exists():
+            return ruta
+        # Registro viejo con la ruta absoluta de otro equipo: lo que sigue a «proyectos» es
+        # igual en todas partes (proyectos/<id>/ortomosaico.tif).
+        if "proyectos" in partes:
+            i = len(partes) - 1 - partes[::-1].index("proyectos")
+            return self._datos.joinpath(*partes[i:])
+        return ruta
 
     def eliminar_proyecto(self, id_proyecto: str) -> None:
         shutil.rmtree(self._proyectos / id_proyecto, ignore_errors=True)

@@ -114,7 +114,8 @@ class Procesador:
                 avance = INICIO_MOSAICOS + (FIN_MOSAICOS - INICIO_MOSAICOS) * (n / total if total else 1)
                 self._seguir(e.id, round(avance, 4), "Detectando copas", n, total)
 
-            with self.abrir_lector(Path(orto.ruta)) as lector:
+            ruta_orto = self.archivos.resolver(orto.ruta)
+            with self.abrir_lector(ruta_orto) as lector:
                 info = lector.info()
                 repo.anotar(e.id, "info", f"Ortomosaico «{orto.nombre_archivo}»: {info.ancho} × "
                                           f"{info.alto} px. Mosaicos de {tesela} px con "
@@ -144,7 +145,7 @@ class Procesador:
                 repo.anotar(e.id, "advertencia", resumen.aviso)
             if self.generadores:
                 self._seguir(e.id, 0.95, "Generando vista previa y máscara")
-                extras = self._generar_extras(e, Path(orto.ruta), copas, info)
+                extras = self._generar_extras(e, ruta_orto, copas, info)
             self._guardar_copas(e, copas, areas, info)
             contadas = [a for c, a in zip(copas, areas) if c.confianza >= p.confianza_minima]
             area_total = round(sum(contadas), 2) if mpu else None

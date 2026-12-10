@@ -136,6 +136,16 @@ class ArchivosProyecto(Protocol):
 
     def descartar(self, temporal: Path) -> None: ...
 
+    def para_guardar(self, ruta: Path) -> str:
+        """Cómo se guarda la ruta de un archivo en la base: relativa a la carpeta de datos, para
+        que la API de Windows y la de Docker (que comparten la base) la encuentren."""
+        ...
+
+    def resolver(self, ruta_guardada: str) -> Path:
+        """La ruta real de un archivo guardado con `para_guardar` (o, en registros viejos, con
+        la ruta absoluta de otro equipo)."""
+        ...
+
     def eliminar_proyecto(self, id_proyecto: str) -> None: ...
 
     def ruta_resultado(self, id_proyecto: str, id_ejecucion: str) -> Path:

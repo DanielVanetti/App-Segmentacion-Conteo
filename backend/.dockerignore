@@ -1,0 +1,19 @@
+# La imagen solo necesita el código (ver Dockerfile y Dockerfile.detectree2).
+# datos/ y modelos/ se montan como volúmenes en docker-compose.yml; copiarlos al contexto
+# de construcción son varios GB que no se usan.
+datos/
+modelos/
+.venv/
+venv/
+.env
+**/__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+herramientas/
+bd/
+*.tif
+*.tiff
+*.pt
+*.pth
+*.zip

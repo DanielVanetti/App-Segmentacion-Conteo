@@ -111,7 +111,8 @@ class ServicioProyectos:
 
         ruta = self.archivos.confirmar(id_proyecto, temporal)
         ortomosaico = Ortomosaico(id=str(uuid.uuid4()), proyecto_id=id_proyecto,
-                                  nombre_archivo=Path(nombre_archivo).name, ruta=str(ruta),
+                                  nombre_archivo=Path(nombre_archivo).name,
+                                  ruta=self.archivos.para_guardar(ruta),
                                   tamano_bytes=tamano, metadatos=metadatos,
                                   validacion=validacion)
         self.repositorio.guardar_ortomosaico(ortomosaico)
@@ -125,7 +126,7 @@ class ServicioProyectos:
         return orto
 
     def ruta_ortomosaico(self, id_proyecto: str) -> Path:
-        ruta = Path(self.obtener_ortomosaico(id_proyecto).ruta)
+        ruta = self.archivos.resolver(self.obtener_ortomosaico(id_proyecto).ruta)
         if not ruta.exists():
             raise errores.OrtomosaicoNoEncontrado(
                 "El archivo del ortomosaico ya no está en el servidor. Cárguelo de nuevo.")
@@ -139,7 +140,7 @@ class ServicioProyectos:
         if extension is None or self.generar_fondo is None:
             raise errores.OrtomosaicoNoEncontrado(
                 "Este ortomosaico no tiene una imagen para el visor (no está georreferenciado).")
-        destino = Path(orto.ruta).with_name(f"fondo_{orto.id}.webp")
+        destino = self.archivos.resolver(orto.ruta).with_name(f"fondo_{orto.id}.webp")
         if destino.exists():
             return destino
         ruta = self.ruta_ortomosaico(id_proyecto)
