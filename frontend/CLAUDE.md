@@ -114,6 +114,7 @@ src/
     bitacora/         Bitacora del trabajo de inferencia
   features/           Acciones de la persona usuaria
     crear-proyecto/   DialogoNuevoProyecto, useCrearProyecto
+    gestionar-proyecto/ AccionesProyecto (editar y borrar desde la tarjeta), useActualizarProyecto, useEliminarProyecto
     subir-ortomosaico/ SubirOrtomosaico, useSubirOrtomosaico (RF-02; refresca copas y trabajos)
     corregir-copas/   BarraCorreccion, useCorregirCopas, correccionStore (RF-19 a RF-22; herramienta e historial)
     exportar-copas/   formatos.ts (puro) y descargar.ts (toca el DOM, aparte a propósito)

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from app.api.dependencias import obtener_proyectos
-from app.api.esquemas_proyectos import (NuevoProyecto, OrtomosaicoSalida, ProyectoSalida,
+from app.api.esquemas_proyectos import (CambiosProyecto, NuevoProyecto, OrtomosaicoSalida, ProyectoSalida,
                                         RespuestaError)
 from app.servicios.servicio_proyectos import ServicioProyectos
 
@@ -48,6 +48,15 @@ def crear(datos: NuevoProyecto, servicio: ServicioProyectos = Depends(obtener_pr
 def obtener(id_proyecto: str, servicio: ServicioProyectos = Depends(obtener_proyectos)):
     return ProyectoSalida.desde(servicio.obtener(id_proyecto),
                                 servicio.ultimas_ejecuciones().get(id_proyecto))
+
+
+@router.patch("/{id_proyecto}", response_model=ProyectoSalida,
+              responses={404: ERRORES[404], 422: ERRORES[422]},
+              summary="Editar nombre, sitio, descripción o fecha de vuelo")
+def actualizar(id_proyecto: str, cambios: CambiosProyecto,
+               servicio: ServicioProyectos = Depends(obtener_proyectos)):
+    p = servicio.actualizar(id_proyecto, **cambios.model_dump(exclude_unset=True))
+    return ProyectoSalida.desde(p, servicio.ultimas_ejecuciones().get(id_proyecto))
 
 
 @router.delete("/{id_proyecto}", status_code=204,

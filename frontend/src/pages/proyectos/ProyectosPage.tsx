@@ -13,6 +13,7 @@ import {
 } from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { DialogoNuevoProyecto } from "@/features/crear-proyecto";
+import { AccionesProyecto } from "@/features/gestionar-proyecto";
 import { describirEstado } from "@/entities/proyecto";
 import { useProyectos } from "@/entities/proyecto";
 import { formatearEntero, formatearFecha } from "@/shared/lib/formato";
@@ -79,8 +80,9 @@ function TarjetaProyecto({ proyecto }: { proyecto: Proyecto }) {
         </p>
       </CardContent>
 
-      <CardFooter className="text-xs text-muted-foreground">
+      <CardFooter className="justify-between text-xs text-muted-foreground">
         Actualizado el {formatearFecha(proyecto.actualizadoEn)}
+        <AccionesProyecto proyecto={proyecto} />
       </CardFooter>
     </Card>
   );

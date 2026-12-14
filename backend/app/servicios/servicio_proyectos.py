@@ -5,6 +5,7 @@ Solo depende de los puertos: no sabe si los datos viven en PostGIS o en memoria.
 
 import threading
 import uuid
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Callable
@@ -35,8 +36,9 @@ class ServicioProyectos:
         self.max_bytes = max_bytes
 
     # --- proyectos -------------------------------------------------------------
-    def crear(self, nombre: str, descripcion: str = "", sitio: str = "",
-              fecha_vuelo: str | None = None) -> Proyecto:
+    @staticmethod
+    def _validar(nombre: str, descripcion: str, sitio: str,
+                 fecha_vuelo: str | None) -> tuple[str, str, str, str | None]:
         nombre = (nombre or "").strip()
         if not nombre:
             raise errores.DatosNoValidos("El nombre del proyecto es obligatorio.")
@@ -49,11 +51,29 @@ class ServicioProyectos:
             except ValueError:
                 raise errores.DatosNoValidos(
                     "La fecha de vuelo debe tener el formato AAAA-MM-DD.") from None
-        proyecto = Proyecto(id=str(uuid.uuid4()), nombre=nombre,
-                            descripcion=(descripcion or "").strip(), sitio=(sitio or "").strip(),
-                            fecha_vuelo=fecha_vuelo or None)
+        return nombre, (descripcion or "").strip(), (sitio or "").strip(), fecha_vuelo or None
+
+    def crear(self, nombre: str, descripcion: str = "", sitio: str = "",
+              fecha_vuelo: str | None = None) -> Proyecto:
+        nombre, descripcion, sitio, fecha_vuelo = self._validar(nombre, descripcion, sitio,
+                                                                fecha_vuelo)
+        proyecto = Proyecto(id=str(uuid.uuid4()), nombre=nombre, descripcion=descripcion,
+                            sitio=sitio, fecha_vuelo=fecha_vuelo)
         self.repositorio.crear(proyecto)
         return proyecto
+
+    def actualizar(self, id_proyecto: str, **cambios) -> Proyecto:
+        """Cambia solo los campos enviados. `fecha_vuelo` vacía la borra. Los datos del
+        análisis (ortomosaico, detecciones) no se tocan aquí."""
+        actual = self.obtener(id_proyecto)
+        nombre, descripcion, sitio, fecha_vuelo = self._validar(
+            cambios.get("nombre", actual.nombre),
+            cambios.get("descripcion", actual.descripcion),
+            cambios.get("sitio", actual.sitio),
+            cambios.get("fecha_vuelo", actual.fecha_vuelo))
+        self.repositorio.actualizar(replace(actual, nombre=nombre, descripcion=descripcion,
+                                            sitio=sitio, fecha_vuelo=fecha_vuelo))
+        return self.obtener(id_proyecto)
 
     def listar(self) -> list[Proyecto]:
         return self.repositorio.listar()

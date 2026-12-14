@@ -109,6 +109,10 @@ class RepositorioProyectos(Protocol):
 
     def obtener(self, id_proyecto: str) -> Proyecto | None: ...
 
+    def actualizar(self, proyecto: Proyecto) -> None:
+        """Guarda nombre, descripción, sitio y fecha de vuelo; renueva `actualizado_en`."""
+        ...
+
     def eliminar(self, id_proyecto: str) -> bool:
         """True si existía. Borra también su ortomosaico (en cascada)."""
         ...

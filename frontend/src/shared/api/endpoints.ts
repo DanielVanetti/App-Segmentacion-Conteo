@@ -36,6 +36,16 @@ export function crearProyecto(datos: NuevoProyecto): Promise<Proyecto> {
   return requestConCuerpo<Proyecto>("POST", "/proyectos", datos);
 }
 
+/** Solo los datos descriptivos; la imagen y las detecciones no cambian. */
+export function actualizarProyecto(
+  proyectoId: string,
+  cambios: Partial<NuevoProyecto>,
+): Promise<Proyecto> {
+  return requestConCuerpo<Proyecto>("PATCH", `/proyectos/${proyectoId}`, cambios);
+}
+
+/** Borra el proyecto con su imagen, sus detecciones y sus correcciones. 409 si
+ * hay una deteccion en curso. */
 export function eliminarProyecto(proyectoId: string): Promise<void> {
   return request<void>(`/proyectos/${proyectoId}`, { method: "DELETE" });
 }

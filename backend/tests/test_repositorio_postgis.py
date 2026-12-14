@@ -287,3 +287,17 @@ def test_operaciones_de_correccion(repo, repo_ej):
     assert borradas == ["u"] and sorted(restauradas) == ["a", "b"]
     assert sorted(c.id for c in rc.listar("e1")) == ["a", "b"]
     assert rc.siguiente_numero("e1") == 3
+
+
+def test_actualizar_proyecto(repo):
+    from dataclasses import replace
+
+    from app.dominio.modelos import Proyecto
+
+    p = Proyecto(id="pe", nombre="Antes", sitio="A", fecha_vuelo="2026-03-14")
+    repo.crear(p)
+    repo.actualizar(replace(p, nombre="Despues", sitio="B", descripcion="d", fecha_vuelo=None))
+    leido = repo.obtener("pe")
+    assert (leido.nombre, leido.sitio, leido.descripcion, leido.fecha_vuelo) == (
+        "Despues", "B", "d", None)
+    assert leido.actualizado_en >= p.actualizado_en and leido.creado_en == repo.obtener("pe").creado_en

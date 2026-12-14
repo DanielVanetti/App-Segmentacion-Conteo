@@ -49,6 +49,7 @@ Jose Alejandro Chaves, Daniel González y Josué Solórzano. Explicaciones en es
 - PostgreSQL 17 + PostGIS en Docker (`docker compose up -d db`, puerto **5434**; el 5433 lo usa otro proyecto del equipo). URL en `backend/.env` (`DATABASE_URL`, con `127.0.0.1`, no `localhost`). `cargar_env()` (`config.py`) lo lee al importar `app.main` y en el procesador; la terminal manda. `procesar.py` no lo lee (no necesita base). En las pruebas, `conftest.py` borra `DATABASE_URL` para no tocar la base real.
 - Esquema con **Alembic** (`migraciones/versions/`). Tablas nuevas = migración nueva; no editar la 0001.
 - Puerto `RepositorioProyectos` con dos adaptadores: `bd/repositorio_proyectos_postgis.py` y `repositorio_proyectos_memoria.py` (pruebas, o si falta `DATABASE_URL`; `/salud` dice cuál se usa).
+- CRUD completo: `POST`, `GET`, `PATCH` (nombre, sitio, descripción, fecha de vuelo; solo los campos enviados) y `DELETE /api/proyectos/{id}` (borra archivos, ejecuciones y copas; 409 con una detección en curso).
 - Un ortomosaico por proyecto; cargar otro lo reemplaza. La subida va a `datos/temporales/`, se valida y solo entonces pasa a `datos/proyectos/<id>/`: un archivo inválido no borra el anterior.
 - Validación (`servicios/validacion_ortomosaico.py`): sin CRS o con menos de 3 bandas se rechaza (422). Resolución fuera de `GSD_MIN`–`GSD_MAX` o CRS distinto de EPSG:5367 se acepta con advertencia.
 - La huella se guarda en el CRS de origen con su SRID (DD-04) y la envolvente en EPSG:5367 aparte para el visor.

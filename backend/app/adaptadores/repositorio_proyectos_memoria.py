@@ -34,6 +34,12 @@ class RepositorioProyectosMemoria:
             p = self._proyectos.get(id_proyecto)
             return self._con_orto(p) if p else None
 
+    def actualizar(self, proyecto: Proyecto) -> None:
+        with self._candado:
+            if proyecto.id in self._proyectos:
+                self._proyectos[proyecto.id] = replace(
+                    proyecto, ortomosaico_id=None, actualizado_en=ahora())
+
     def eliminar(self, id_proyecto: str) -> bool:
         with self._candado:
             self._ortos.pop(id_proyecto, None)

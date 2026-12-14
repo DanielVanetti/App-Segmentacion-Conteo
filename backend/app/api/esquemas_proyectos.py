@@ -28,6 +28,14 @@ class NuevoProyecto(_Camel):
     fecha_vuelo: str | None = Field(None, description="AAAA-MM-DD", examples=["2026-03-14"])
 
 
+class CambiosProyecto(_Camel):
+    """Solo se cambian los campos enviados. `fechaVuelo` en null o "" la borra."""
+    nombre: str | None = None
+    descripcion: str | None = None
+    sitio: str | None = None
+    fecha_vuelo: str | None = Field(None, description="AAAA-MM-DD")
+
+
 # --- salida -------------------------------------------------------------------
 class ProyectoSalida(_Camel):
     id: str

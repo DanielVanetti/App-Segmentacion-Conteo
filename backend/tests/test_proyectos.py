@@ -77,6 +77,36 @@ def test_crear_rechaza_datos_invalidos(cliente, cuerpo, texto):
     assert texto in r.json()["mensaje"]
 
 
+def test_editar_proyecto(cliente):
+    p = _crear(cliente, descripcion="Ensayo", fechaVuelo="2026-03-14").json()
+    r = cliente.patch(f"/api/proyectos/{p['id']}", json={"nombre": "  Parcela 11 ", "sitio": "Nicoya"})
+    assert r.status_code == 200, r.json()
+    e = r.json()
+    # Solo cambia lo enviado; lo demás se conserva.
+    assert e["nombre"] == "Parcela 11" and e["sitio"] == "Nicoya"
+    assert e["descripcion"] == "Ensayo" and e["fechaVuelo"] == "2026-03-14"
+    assert e["creadoEn"] == p["creadoEn"] and e["actualizadoEn"] >= p["actualizadoEn"]
+    assert cliente.get(f"/api/proyectos/{p['id']}").json()["nombre"] == "Parcela 11"
+    # La fecha se puede borrar.
+    assert cliente.patch(f"/api/proyectos/{p['id']}", json={"fechaVuelo": ""}).json()["fechaVuelo"] is None
+
+
+@pytest.mark.parametrize("cuerpo, texto", [
+    ({"nombre": "  "}, "obligatorio"),
+    ({"fechaVuelo": "14/03/2026"}, "AAAA-MM-DD"),
+    ({"sitio": "x" * 201}, "200"),
+])
+def test_editar_rechaza_datos_invalidos(cliente, cuerpo, texto):
+    p = _crear(cliente).json()
+    r = cliente.patch(f"/api/proyectos/{p['id']}", json=cuerpo)
+    assert r.status_code == 422 and texto in r.json()["mensaje"]
+    assert cliente.get(f"/api/proyectos/{p['id']}").json()["nombre"] == p["nombre"]
+
+
+def test_editar_inexistente(cliente):
+    assert cliente.patch("/api/proyectos/nada", json={"nombre": "X"}).status_code == 404
+
+
 def test_eliminar_inexistente(cliente):
     assert cliente.delete("/api/proyectos/nada").status_code == 404
 

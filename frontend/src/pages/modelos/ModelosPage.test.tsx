@@ -70,4 +70,21 @@ describe("ModelosPage", () => {
     await screen.findByText("Otro");
     expect(screen.queryByText("YOLO26n fold1")).not.toBeInTheDocument();
   });
+
+  it("edita el nombre y la descripcion de un modelo", async () => {
+    const usuario = userEvent.setup();
+    renderConProveedores(<ModelosPage />, "/modelos");
+    await usuario.click(await screen.findByRole("button", { name: "Editar YOLO26n fold1" }));
+
+    const dialogo = screen.getByRole("dialog");
+    const nombre = within(dialogo).getByLabelText("Nombre");
+    await usuario.clear(nombre);
+    await usuario.type(nombre, "YOLO26n fold1 (100 epocas)");
+    await usuario.type(within(dialogo).getByLabelText("Descripcion"), " Revisado.");
+    await usuario.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByText("YOLO26n fold1 (100 epocas)")).toBeInTheDocument();
+    expect(screen.getByText(/Revisado\./)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

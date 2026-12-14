@@ -49,6 +49,13 @@ class RepositorioProyectosPostgis:
                 creado_en=datetime.fromisoformat(proyecto.creado_en),
                 actualizado_en=datetime.fromisoformat(proyecto.actualizado_en)))
 
+    def actualizar(self, proyecto: Proyecto) -> None:
+        with self._motor.begin() as cx:
+            cx.execute(update(t_proy).where(t_proy.c.id == proyecto.id).values(
+                nombre=proyecto.nombre, descripcion=proyecto.descripcion, sitio=proyecto.sitio,
+                fecha_vuelo=date.fromisoformat(proyecto.fecha_vuelo) if proyecto.fecha_vuelo else None,
+                actualizado_en=func.now()))
+
     def listar(self) -> list[Proyecto]:
         with self._motor.connect() as cx:
             filas = cx.execute(self._consulta_proyectos().order_by(t_proy.c.creado_en.desc()))

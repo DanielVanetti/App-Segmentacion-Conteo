@@ -54,6 +54,23 @@ export const handlersProyectos = [
     return HttpResponse.json(proyecto, { status: 201 });
   }),
 
+  http.patch(`${BASE}/proyectos/:proyectoId`, async ({ params, request }) => {
+    const proyecto = PROYECTOS.find((p) => p.id === params.proyectoId);
+    if (!proyecto) return noEncontrado("El proyecto solicitado no existe.");
+    const cambios = (await request.json()) as Partial<NuevoProyecto>;
+    if (cambios.nombre !== undefined && !cambios.nombre.trim()) {
+      return HttpResponse.json<RespuestaError>(
+        { mensaje: "El nombre del proyecto es obligatorio.", detalle: null },
+        { status: 422 },
+      );
+    }
+    if (cambios.nombre !== undefined) proyecto.nombre = cambios.nombre.trim();
+    if (cambios.sitio !== undefined) proyecto.sitio = cambios.sitio.trim();
+    if (cambios.descripcion !== undefined) proyecto.descripcion = cambios.descripcion.trim();
+    proyecto.actualizadoEn = new Date().toISOString();
+    return HttpResponse.json(proyecto);
+  }),
+
   http.delete(`${BASE}/proyectos/:proyectoId`, ({ params }) => {
     const i = PROYECTOS.findIndex((p) => p.id === params.proyectoId);
     if (i < 0) return noEncontrado("El proyecto solicitado no existe.");

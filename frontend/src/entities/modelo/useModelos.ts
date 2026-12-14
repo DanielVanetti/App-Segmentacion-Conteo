@@ -55,3 +55,13 @@ export function useRetirarModelo() {
     },
   });
 }
+
+export function useActualizarModelo(modeloId: string) {
+  const cliente = useQueryClient();
+  return useMutation<Modelo, Error, { nombre: string; descripcion: string }>({
+    mutationFn: (cambios) => actualizarModelo(modeloId, cambios),
+    onSuccess: () => {
+      void cliente.invalidateQueries({ queryKey: claveModelos });
+    },
+  });
+}

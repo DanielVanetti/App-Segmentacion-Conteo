@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/shared/ui/table";
 import { formatearBytes, formatearFecha } from "@/shared/lib/formato";
+import { EditarModelo } from "./EditarModelo";
 import { SubirModelo } from "./SubirModelo";
 
 function FilaModelo({ modelo }: { modelo: Modelo }) {
@@ -95,6 +96,7 @@ function FilaModelo({ modelo }: { modelo: Modelo }) {
               Predeterminado
             </Button>
           )}
+          <EditarModelo modelo={modelo} />
           {confirmando ? (
             <div className="flex gap-1">
               <Button

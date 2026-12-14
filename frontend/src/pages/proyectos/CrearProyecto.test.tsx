@@ -31,7 +31,7 @@ describe("crear un proyecto", () => {
     // Nace sin imagen, asi que el flujo lo llevara primero a la carga.
     // "Barra Honda" ya estaba en ese estado: ahora tienen que ser dos.
     expect(screen.getAllByText("Sin imagen")).toHaveLength(2);
-  });
+  }, 15_000); // escribe varios campos: lento con todas las pruebas en paralelo
 
   it("no deja enviar sin nombre", async () => {
     const usuario = userEvent.setup();
